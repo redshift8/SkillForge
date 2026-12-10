@@ -1,0 +1,86 @@
+metadata:
+  generated: "2026-12-10"
+  source_tasks: "SkillForge_Backend_TZ.docx"
+  last_updated: "2026-12-10"
+summary:
+  total_tasks: 15
+  completed_tasks: 15
+  in_progress_tasks: 0
+  pending_tasks: 0
+  completion_percentage: 100.0
+tasks:
+  - task_id: "AUTH"
+    description: "JWT registration, login and current-user endpoints"
+    status: "completed"
+  - task_id: "SECURITY"
+    description: "Stateless Spring Security, CORS and role restrictions"
+    status: "completed"
+  - task_id: "OPENAPI"
+    description: "Swagger UI, OpenAPI contracts and Bearer JWT authorization"
+    status: "completed"
+  - task_id: "COURSES"
+    description: "Course endpoints and instructor ownership checks"
+    status: "completed"
+  - task_id: "GROUPS"
+    description: "Instructor group CRUD, student membership and group leaderboard filtering"
+    status: "completed"
+  - task_id: "ASSIGNMENTS"
+    description: "Assignment endpoints and latest-submission status filtering"
+    status: "completed"
+  - task_id: "SUBMISSIONS"
+    description: "Submission attempts, attachments, pending queue and instructor grading"
+    status: "completed"
+  - task_id: "GAMIFICATION"
+    description: "Transactional XP, revision deltas, levels, badges and streaks"
+    status: "completed"
+  - task_id: "LEADERBOARD"
+    description: "XP, level and streak sorting with optional group filter"
+    status: "completed"
+  - task_id: "QUESTS"
+    description: "Submission-driven quest progress and transactional quest rewards"
+    status: "completed"
+  - task_id: "PROFILE"
+    description: "Profile, badges, XP transaction history and daily activity totals"
+    status: "completed"
+  - task_id: "NOTIFICATIONS"
+    description: "Notification listing and read-all endpoint"
+    status: "completed"
+  - task_id: "DASHBOARD"
+    description: "Student and instructor dashboards"
+    status: "completed"
+  - task_id: "ERRORS"
+    description: "Consistent JSON errors and Asia/Almaty timestamps"
+    status: "completed"
+  - task_id: "INTEGRATION_TESTS"
+    description: "Runnable API integration flows for auth, groups, submissions and XP"
+    status: "completed"
+pending_tasks: []
+untracked_changes: []
+traceability_chain:
+  - chain_id: "TRACE-001"
+    requirement: "Backend API and business rules from SkillForge backend technical specification"
+    plan_phase: "Steps 1-6"
+    plan_item: "Auth, courses, groups, assignments, submissions, gamification and supporting APIs"
+    tasks:
+      - "AUTH"
+      - "SECURITY"
+      - "OPENAPI"
+      - "COURSES"
+      - "GROUPS"
+      - "ASSIGNMENTS"
+      - "SUBMISSIONS"
+      - "GAMIFICATION"
+      - "LEADERBOARD"
+      - "QUESTS"
+      - "PROFILE"
+      - "NOTIFICATIONS"
+      - "DASHBOARD"
+      - "ERRORS"
+      - "INTEGRATION_TESTS"
+    status: "complete"
+validation:
+  passed: true
+  errors: []
+  warnings:
+    - "PostgreSQL profile was verified against local PostgreSQL 18 on port 5433: Spring Boot started, Hibernate created 14 public tables, and /v3/api-docs returned HTTP 200. The local PostgreSQL 17 instance on port 5432 was not used because its database files are missing."
+  blocking_issues: []

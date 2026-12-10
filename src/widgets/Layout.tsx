@@ -23,7 +23,7 @@ interface LayoutProps {
 }
 
 export function Layout({ children }: LayoutProps) {
-  const { user, logout } = useAuthStore();
+  const { user, logout, isAuthenticated } = useAuthStore();
   const navigate = useNavigate();
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -64,39 +64,52 @@ export function Layout({ children }: LayoutProps) {
             </nav>
 
             <div className="flex items-center gap-3">
-              <Button variant="ghost" size="icon" className="md:hidden" onClick={() => setMobileOpen(true)} aria-label="Open menu">
-                <Menu className="h-5 w-5" />
-              </Button>
-
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" className="relative h-9 w-9 rounded-full p-0">
-                    <Avatar className="h-9 w-9">
-                      <AvatarImage src={user?.avatarUrl} alt={user?.fullName} />
-                      <AvatarFallback>{user?.fullName?.[0]?.toUpperCase() || 'U'}</AvatarFallback>
-                    </Avatar>
-                    <ChevronDown className="absolute right-2 top-1/2 -translate-y-1/2 h-3 w-3 text-muted" aria-hidden="true" />
+              {isAuthenticated && user && (
+                <>                  <Button variant="ghost" size="icon" className="md:hidden" onClick={() => setMobileOpen(true)} aria-label="Open menu">
+                    <Menu className="h-5 w-5" />
                   </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-56">
-                  <div className="px-4 py-2 border-b border-border">
-                    <p className="text-body font-medium text-foreground">{user?.fullName}</p>
-                    <p className="text-caption text-muted">{user?.email}</p>
-                    <p className="text-caption text-accent-xp font-mono">Lv.{getUserLevel(user!)} • {getUserXp(user!)} XP</p>
-                  </div>
-                  <DropdownMenuItem onClick={() => navigate('/profile')}> <User className="mr-2 h-4 w-4" /> Профиль </DropdownMenuItem>
-                  {user?.role === 'INSTRUCTOR' && (
-                    <DropdownMenuItem onClick={() => navigate('/instructor')}> <Settings className="mr-2 h-4 w-4" /> Панель преподавателя </DropdownMenuItem>
-                  )}
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem onClick={handleLogout} className="text-danger"> <LogOut className="mr-2 h-4 w-4" /> Выйти </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
+
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button variant="ghost" className="relative h-9 w-9 rounded-full p-0">
+                        <Avatar className="h-9 w-9">
+                          <AvatarImage src={user.avatarUrl} alt={user.fullName} />
+                          <AvatarFallback>{user.fullName?.[0]?.toUpperCase() || 'U'}</AvatarFallback>
+                        </Avatar>
+                        <ChevronDown className="absolute right-2 top-1/2 -translate-y-1/2 h-3 w-3 text-muted" aria-hidden="true" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="w-56">
+                      <div className="px-4 py-2 border-b border-border">
+                        <p className="text-body font-medium text-foreground">{user.fullName}</p>
+                        <p className="text-caption text-muted">{user.email}</p>
+                        <p className="text-caption text-accent-xp font-mono">Lv.{getUserLevel(user)} • {getUserXp(user)} XP</p>
+                      </div>
+                      <DropdownMenuItem onClick={() => navigate('/profile')}> <User className="mr-2 h-4 w-4" /> Профиль </DropdownMenuItem>
+                      {user.role === 'INSTRUCTOR' && (
+                        <DropdownMenuItem onClick={() => navigate('/instructor')}> <Settings className="mr-2 h-4 w-4" /> Панель преподавателя </DropdownMenuItem>
+                      )}
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem onClick={handleLogout} className="text-danger"> <LogOut className="mr-2 h-4 w-4" /> Выйти </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </>
+              )}
+              {!isAuthenticated && (
+                <div className="flex items-center gap-2">
+                  <Button variant="ghost" size="sm" asChild>
+                    <a href="/login">Войти</a>
+                  </Button>
+                  <Button variant="primary" size="sm" asChild>
+                    <a href="/register">Регистрация</a>
+                  </Button>
+                </div>
+              )}
             </div>
           </div>
         </div>
 
-        {mobileOpen && (
+        {mobileOpen && isAuthenticated && user && (
           <div className="md:hidden border-t border-border bg-background">
             <nav className="container-app py-4 flex flex-col gap-2">
               {filteredNavItems.map((item) => (

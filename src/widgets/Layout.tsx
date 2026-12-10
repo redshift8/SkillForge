@@ -7,6 +7,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Button } from '@/shared/ui/Button';
 import { clsx } from 'clsx';
 import { useState } from 'react';
+import { getUserLevel, getUserXp } from '@/features/auth/types';
 
 const navItems = [
   { path: '/dashboard', label: 'Дашборд', icon: LayoutDashboard, roles: ['STUDENT', 'INSTRUCTOR'] },
@@ -81,7 +82,7 @@ export function Layout({ children }: LayoutProps) {
                   <div className="px-4 py-2 border-b border-border">
                     <p className="text-body font-medium text-foreground">{user?.fullName}</p>
                     <p className="text-caption text-muted">{user?.email}</p>
-                    <p className="text-caption text-accent-xp font-mono">Lv.{user?.level} • {user?.xp} XP</p>
+                    <p className="text-caption text-accent-xp font-mono">Lv.{getUserLevel(user!)} • {getUserXp(user!)} XP</p>
                   </div>
                   <DropdownMenuItem onClick={() => navigate('/profile')}> <User className="mr-2 h-4 w-4" /> Профиль </DropdownMenuItem>
                   {user?.role === 'INSTRUCTOR' && (

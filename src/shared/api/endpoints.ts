@@ -107,6 +107,9 @@ export const authApi = {
 
   me: () =>
     api.get<UserResponse>('/auth/me'),
+
+  logout: () =>
+    api.post('/auth/logout'),
 };
 
 export default api;

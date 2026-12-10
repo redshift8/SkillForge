@@ -1,0 +1,107 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 11 15 23;
+    --card: 19 26 38;
+    --border: 30 41 59;
+    --foreground: 241 245 249;
+    --muted: 148 163 184;
+  }
+
+  * { @apply border-border; }
+  html { @apply scroll-smooth; }
+  body { @apply bg-background text-foreground antialiased; font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11'; }
+
+  *:focus-visible { @apply outline-none ring-2 ring-accent-xp ring-offset-2 ring-offset-background; }
+  ::selection { @apply bg-accent-xp/30 text-foreground; }
+
+  ::-webkit-scrollbar { @apply w-2 h-2; }
+  ::-webkit-scrollbar-track { @apply bg-background; }
+  ::-webkit-scrollbar-thumb { @apply bg-border rounded-full; }
+  ::-webkit-scrollbar-thumb:hover { @apply bg-muted; }
+}
+
+@layer components {
+  .container-app { @apply mx-auto max-w-7xl px-4 sm:px-6 lg:px-8; }
+
+  .card { @apply bg-card border border-border rounded-2xl shadow-card transition-all duration-300; }
+  .card-hover { @apply hover:shadow-card-hover hover:-translate-y-0.5; }
+
+  .btn { @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-body font-medium transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed; }
+  .btn-primary { @apply btn bg-accent-xp text-white hover:bg-accent-xp/90 focus-visible:ring-accent-xp active:scale-[0.98]; }
+  .btn-secondary { @apply btn bg-card border border-border text-foreground hover:bg-border focus-visible:ring-border active:scale-[0.98]; }
+  .btn-ghost { @apply btn text-foreground hover:bg-border focus-visible:ring-border active:scale-[0.98]; }
+  .btn-danger { @apply btn bg-danger text-white hover:bg-danger/90 focus-visible:ring-danger active:scale-[0.98]; }
+  .btn-success { @apply btn bg-success text-white hover:bg-success/90 focus-visible:ring-success active:scale-[0.98]; }
+  .btn-outline { @apply btn border-2 border-accent-xp text-accent-xp hover:bg-accent-xp/10 focus-visible:ring-accent-xp active:scale-[0.98]; }
+  .btn-sm { @apply px-3 py-1.5 text-body-sm gap-1.5; }
+  .btn-lg { @apply px-6 py-3 text-body-lg gap-2; }
+  .btn-icon { @apply p-2.5; }
+
+  .input { @apply w-full rounded-xl bg-background border border-border px-4 py-2.5 text-foreground placeholder:text-muted transition-all duration-200 focus:border-accent-xp focus:ring-2 focus:ring-accent-xp/20 focus:outline-none disabled:opacity-50 disabled:cursor-not-allowed; }
+  .input-error { @apply border-danger focus:border-danger focus:ring-danger/20; }
+
+  .label { @apply block text-body-sm font-medium text-foreground mb-1.5; }
+
+  .badge { @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-caption font-medium; }
+  .badge-xp { @apply badge bg-accent-xp/20 text-accent-xp; }
+  .badge-streak { @apply badge bg-streak/20 text-streak; }
+  .badge-success { @apply badge bg-success/20 text-success; }
+  .badge-danger { @apply badge bg-danger/20 text-danger; }
+  .badge-warning { @apply badge bg-streak/20 text-streak; }
+  .badge-neutral { @apply badge bg-border text-muted; }
+
+  .pill { @apply inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-body-sm font-medium; }
+  .pill-pending { @apply pill bg-streak/20 text-streak; }
+  .pill-graded { @apply pill bg-success/20 text-success; }
+  .pill-revision { @apply pill bg-danger/20 text-danger; }
+  .pill-draft { @apply pill bg-border text-muted; }
+
+  .progress-bar { @apply relative h-2 w-full overflow-hidden rounded-full bg-border; }
+  .progress-fill { @apply h-full rounded-full transition-all duration-500 ease-out; }
+  .progress-fill-xp { @apply progress-fill bg-gradient-to-r from-accent-xp to-accent-level; }
+  .progress-fill-streak { @apply progress-fill bg-streak; }
+  .progress-fill-success { @apply progress-fill bg-success; }
+
+  .skeleton { @apply animate-pulse bg-border rounded-xl; }
+  .skeleton-text { @apply skeleton h-4 w-full; }
+  .skeleton-title { @apply skeleton h-6 w-3/4; }
+  .skeleton-avatar { @apply skeleton rounded-full; }
+  .skeleton-card { @apply skeleton p-6 space-y-4; }
+
+  .empty-state { @apply flex flex-col items-center justify-center py-12 px-4 text-center; }
+  .empty-state-icon { @apply mb-4 text-muted/50; }
+  .empty-state-title { @apply mb-2 text-heading-md text-foreground; }
+  .empty-state-description { @apply mb-6 text-body text-muted max-w-sm; }
+
+  .toast { @apply card p-4 w-full max-w-sm shadow-card-hover border-border; }
+  .toast-success { @apply toast border-l-4 border-success; }
+  .toast-error { @apply toast border-l-4 border-danger; }
+  .toast-info { @apply toast border-l-4 border-accent-xp; }
+
+  .avatar { @apply relative inline-flex shrink-0 overflow-hidden rounded-full; }
+  .avatar-image { @apply aspect-square h-full w-full object-cover; }
+  .avatar-fallback { @apply flex h-full w-full items-center justify-center rounded-full bg-border text-muted font-mono text-body-sm; }
+
+  .table-container { @apply overflow-x-auto rounded-xl border border-border; }
+  .table { @apply w-full caption-bottom text-sm; }
+  .table-header { @apply bg-border/50; }
+  .table-row { @apply border-y border-border transition-colors hover:bg-border/30; }
+  .table-head { @apply h-12 px-4 text-left align-middle font-medium text-muted; }
+  .table-cell { @apply p-4 align-middle; }
+
+  .tabs-list { @apply inline-flex h-10 items-center justify-center rounded-xl bg-border p-1 text-muted; }
+  .tabs-trigger { @apply flex h-9 items-center justify-center rounded-md px-3 text-body-sm font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-xp focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-card; }
+
+  .tooltip-content { @apply card px-3 py-1.5 text-body-sm text-foreground shadow-card-hover animate-fade-in; }
+}
+
+@layer utilities {
+  .text-balance { text-wrap: balance; }
+  .animate-in { animation: fadeIn 0.2s ease-out, slideUp 0.3s ease-out; }
+  .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
+  .scrollbar-hide::-webkit-scrollbar { display: none; }
+}

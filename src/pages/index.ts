@@ -1,0 +1,9 @@
+export { LoginPage } from './LoginPage';
+export { RegisterPage } from './RegisterPage';
+export { DashboardPage } from './DashboardPage';
+export { AssignmentsPage } from './AssignmentsPage';
+export { AssignmentDetailPage } from './AssignmentDetailPage';
+export { QuestsPage } from './QuestsPage';
+export { LeaderboardPage } from './LeaderboardPage';
+export { ProfilePage } from './ProfilePage';
+export { InstructorPage } from './InstructorPage';

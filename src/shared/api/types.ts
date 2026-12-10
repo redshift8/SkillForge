@@ -1,15 +1,22 @@
 export interface Assignment {
-  id: string;
+  id: number;
   title: string;
-  description: string;
-  courseId: string;
   courseName: string;
+  maxXp: number;
   deadline: string;
-  xpReward: number;
-  checklist: ChecklistItem[];
-  status: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
-  createdAt: string;
-  updatedAt: string;
+  description?: string;
+  checklist?: string;
+  submissionStatus?: 'PENDING' | 'GRADED' | 'NEEDS_REVISION';
+  submissions?: Submission[];
+}
+
+export interface AssignmentSummary {
+  id: number;
+  title: string;
+  courseName: string;
+  maxXp: number;
+  deadline: string;
+  submissionStatus: 'PENDING' | 'GRADED' | 'NEEDS_REVISION';
 }
 
 export interface ChecklistItem {
@@ -19,66 +26,73 @@ export interface ChecklistItem {
 }
 
 export interface Submission {
-  id: string;
-  assignmentId: string;
-  studentId: string;
+  id: number;
+  assignmentId: number;
   studentName: string;
-  attemptNumber: number;
-  repoUrl: string;
-  demoUrl?: string;
-  status: 'PENDING' | 'GRADED' | 'NEEDS_REVISION';
+  studentComment: string;
   grade?: number;
-  feedback?: string;
+  xpAwarded?: number;
+  status: 'PENDING' | 'GRADED' | 'NEEDS_REVISION';
+  attemptNumber: number;
+  isLatest: boolean;
+  instructorFeedback?: string;
   submittedAt: string;
-  gradedAt?: string;
+  attachments?: Attachment[];
 }
 
-export interface Quest {
-  id: string;
+export interface Attachment {
+  artifactType: string;
+  url: string;
+}
+
+export interface QuestProgress {
+  id: number;
   title: string;
-  description: string;
-  type: 'DAILY' | 'WEEKLY' | 'SPRINT';
-  progress: number;
-  maxProgress: number;
-  xpReward: number;
-  completed: boolean;
-  expiresAt: string;
+  type: string;
+  currentProgress: number;
+  targetCount: number;
+  rewardXp: number;
+  isCompleted: boolean;
 }
 
 export interface Badge {
-  id: string;
+  id: number;
   name: string;
   description: string;
   icon: string;
-  rarity: 'COMMON' | 'RARE' | 'EPIC' | 'LEGENDARY';
-  earnedAt?: string;
+  isUnlocked: boolean;
 }
 
 export interface LeaderboardEntry {
   rank: number;
-  userId: string;
+  studentId: number;
   fullName: string;
-  avatarUrl?: string;
-  xp: number;
   level: number;
-  streak: number;
+  currentXp: number;
+  streakDays: number;
+  topBadges: string[];
 }
 
 export interface UserProfile {
-  id: string;
+  id: number;
   email: string;
   fullName: string;
   role: 'STUDENT' | 'INSTRUCTOR';
-  avatarUrl?: string;
-  xp: number;
-  level: number;
-  streak: number;
-  badges: Badge[];
-  xpLog: XpLogEntry[];
+  profile?: StudentProfileResponse;
+  badges?: Badge[];
+  xpTransactions?: XpTransactionResponse[];
+  activityByDay?: Map<string, unknown>[];
 }
 
-export interface XpLogEntry {
-  id: string;
+export interface StudentProfileResponse {
+  level: number;
+  currentXp: number;
+  streakDays: number;
+  lastActivityDate?: string;
+}
+
+export interface XpTransactionResponse {
+  id: number;
   amount: number;
   reason: string;
   source: 'ASSIGNMENT' | 'QUEST' | 'BONUS' | 'STREAK';
@@ -86,16 +100,65 @@ export interface XpLogEntry {
 }
 
 export interface Course {
-  id: string;
-  name: string;
+  id: number;
+  code: string;
+  title: string;
   description: string;
-  instructorId: string;
-  groups: Group[];
+  semester: string;
 }
 
-export interface Group {
-  id: string;
+export interface DashboardResponse {
+  user: unknown;
+  activeQuests: QuestProgress[];
+  assignments: Assignment[];
+  recentActivity: Record<string, unknown>[];
+  unreadNotificationsCount: number;
+  courses: Course[];
+  groups: StudentGroupResponse[];
+  pendingSubmissionsCount: number;
+}
+
+export interface StudentGroupResponse {
+  id: number;
   name: string;
-  courseId: string;
-  students: string[];
+  courseId: number;
+}
+
+export interface CourseResponse {
+  id: number;
+  code: string;
+  title: string;
+  description: string;
+  semester: string;
+}
+
+export interface ProfileResponse {
+  user: UserResponse;
+  profile: StudentProfileResponse;
+  badges: Badge[];
+  xpTransactions: XpTransactionResponse[];
+  activityByDay: Record<string, unknown>[];
+}
+
+export interface UserResponse {
+  id: number;
+  email: string;
+  fullName: string;
+  role: 'STUDENT' | 'INSTRUCTOR';
+  profile?: StudentProfileResponse;
+}
+
+export interface AuthResponse {
+  token: string;
+  user: UserResponse;
+}
+
+export interface QuestProgressResponse {
+  id: number;
+  title: string;
+  type: string;
+  currentProgress: number;
+  targetCount: number;
+  rewardXp: number;
+  isCompleted: boolean;
 }

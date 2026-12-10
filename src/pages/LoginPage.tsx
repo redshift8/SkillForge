@@ -37,7 +37,7 @@ export function LoginPage() {
     setIsLoading(true);
     try {
       const response = await authApi.login(data);
-      setAuth(response.data.user, response.data.tokens);
+      setAuth(response.data.user, { accessToken: response.data.token });
       navigate('/dashboard');
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : 'Ошибка входа';

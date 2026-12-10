@@ -9,23 +9,16 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        // SkillForge Dark Mode Palette (from TZ)
-        background: {
-          DEFAULT: '#0B0F17',
-          card: '#131A26',
-          border: '#1E293B',
-        },
-        accent: {
-          xp: '#6366F1',      // indigo-500
-          level: '#38BDF8',   // sky-400
-        },
-        streak: '#F59E0B',    // amber-500
-        success: '#10B981',   // emerald-500
-        danger: '#EF4444',    // red-500
-        foreground: {
-          DEFAULT: '#F1F5F9', // slate-100
-          muted: '#94A3B8',   // slate-400
-        },
+        background: '#0B0F17',
+        card: '#131A26',
+        border: '#1E293B',
+        'accent-xp': '#6366F1',
+        'accent-level': '#38BDF8',
+        streak: '#F59E0B',
+        success: '#10B981',
+        danger: '#EF4444',
+        foreground: '#F1F5F9',
+        muted: '#94A3B8',
       },
       fontFamily: {
         sans: ['Inter', 'system-ui', 'sans-serif'],

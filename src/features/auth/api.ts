@@ -82,13 +82,13 @@ api.interceptors.response.use(
 
 export const authApi = {
   login: (credentials: LoginCredentials) =>
-    api.post<{ user: User; tokens: AuthTokens }>('/auth/login', credentials),
+    api.post<{ token: string; user: User }>('/auth/login', credentials),
 
   register: (data: RegisterData) =>
-    api.post<{ user: User; tokens: AuthTokens }>('/auth/register', data),
+    api.post<{ token: string; user: User }>('/auth/register', data),
 
   refresh: (refreshToken: string) =>
-    api.post<AuthTokens>('/auth/refresh', { refreshToken }),
+    api.post<{ accessToken: string; refreshToken?: string }>('/auth/refresh', { refreshToken }),
 
   me: () =>
     api.get<User>('/auth/me'),

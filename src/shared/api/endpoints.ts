@@ -1,5 +1,23 @@
 import axios from 'axios';
-import type { Assignment, Submission, Quest, Badge, LeaderboardEntry, UserProfile, Course, Group } from './types';
+import type {
+  Assignment,
+  AssignmentSummary,
+  Submission,
+  QuestProgress,
+  QuestProgressResponse,
+  Badge,
+  LeaderboardEntry,
+  UserProfile,
+  StudentProfileResponse,
+  XpTransactionResponse,
+  Course,
+  DashboardResponse,
+  StudentGroupResponse,
+  CourseResponse,
+  ProfileResponse,
+  UserResponse,
+  AuthResponse,
+} from './types';
 
 const api = axios.create({
   baseURL: '/api',
@@ -20,90 +38,75 @@ api.interceptors.request.use((config) => {
 });
 
 export const assignmentsApi = {
-  list: (params?: { courseId?: string; status?: string; search?: string }) =>
-    api.get<Assignment[]>('/assignments', { params }),
+  list: (params?: { courseId?: number; status?: string }) =>
+    api.get<AssignmentSummary[]>('/assignments', { params }),
 
-  get: (id: string) =>
+  get: (id: number) =>
     api.get<Assignment>(`/assignments/${id}`),
 
-  create: (data: Partial<Assignment>) =>
+  create: (data: { title: string; courseId: number; maxXp: number; deadline: string; description?: string; checklist?: string }) =>
     api.post<Assignment>('/assignments', data),
+};
 
-  update: (id: string, data: Partial<Assignment>) =>
-    api.patch<Assignment>(`/assignments/${id}`, data),
+export const submissionsApi = {
+  submit: (data: { assignmentId: number; studentComment: string; attachments: { artifactType: string; url: string }[] }) =>
+    api.post<Submission>('/submissions', data),
 
-  delete: (id: string) =>
-    api.delete(`/assignments/${id}`),
+  pending: (courseId?: number) =>
+    api.get<Submission[]>('/submissions/pending', { params: { courseId } }),
 
-  submit: (id: string, data: { repoUrl: string; demoUrl?: string }) =>
-    api.post<Submission>(`/assignments/${id}/submit`, data),
-
-  getSubmissions: (id: string) =>
-    api.get<Submission[]>(`/assignments/${id}/submissions`),
-
-  grade: (submissionId: string, data: { grade: number; feedback?: string }) =>
-    api.post<Submission>(`/submissions/${submissionId}/grade`, data),
+  grade: (id: number, data: { grade: number; xpAwarded: number; status: 'PENDING' | 'GRADED' | 'NEEDS_REVISION'; instructorFeedback?: string }) =>
+    api.put<Submission>(`/submissions/${id}/grade`, data),
 };
 
 export const questsApi = {
-  list: (type?: 'DAILY' | 'WEEKLY' | 'SPRINT') =>
-    api.get<Quest[]>('/quests', { params: { type } }),
-
-  get: (id: string) =>
-    api.get<Quest>(`/quests/${id}`),
-
-  claim: (id: string) =>
-    api.post<{ xpGained: number }>(`/quests/${id}/claim`),
+  list: () =>
+    api.get<QuestProgressResponse[]>('/quests'),
 };
 
 export const leaderboardApi = {
-  list: (params?: { groupId?: string; courseId?: string; limit?: number }) =>
+  list: (params?: { groupId?: number; sortBy?: string }) =>
     api.get<LeaderboardEntry[]>('/leaderboard', { params }),
+};
+
+export const dashboardApi = {
+  student: () =>
+    api.get<DashboardResponse>('/dashboard/student'),
+
+  instructor: () =>
+    api.get<DashboardResponse>('/dashboard/instructor'),
 };
 
 export const profileApi = {
   me: () =>
-    api.get<UserProfile>('/profile/me'),
-
-  update: (data: Partial<UserProfile>) =>
-    api.patch<UserProfile>('/profile/me', data),
-
-  getXpLog: () =>
-    api.get<UserProfile['xpLog']>('/profile/me/xp-log'),
-
-  getBadges: () =>
-    api.get<Badge[]>('/profile/me/badges'),
+    api.get<ProfileResponse>('/profile/me'),
 };
 
 export const coursesApi = {
   list: () =>
-    api.get<Course[]>('/courses'),
+    api.get<CourseResponse[]>('/courses'),
 
-  get: (id: string) =>
-    api.get<Course>(`/courses/${id}`),
+  create: (data: { code: string; title: string; description: string; semester: string }) =>
+    api.post<CourseResponse>('/courses', data),
+};
 
-  create: (data: Partial<Course>) =>
-    api.post<Course>('/courses', data),
+export const notificationsApi = {
+  list: () =>
+    api.get<{ id: number; type: string; title: string; message: string; read: boolean; createdAt: string }[]>('/notifications'),
 
-  getGroups: (courseId: string) =>
-    api.get<Group[]>(`/courses/${courseId}/groups`),
+  readAll: () =>
+    api.patch('/notifications/read-all'),
 };
 
 export const authApi = {
   login: (email: string, password: string) =>
-    api.post<{ user: UserProfile; tokens: { accessToken: string; refreshToken: string } }>('/auth/login', { email, password }),
+    api.post<AuthResponse>('/auth/login', { email, password }),
 
-  register: (data: { email: string; password: string; fullName: string; role: 'STUDENT' | 'INSTRUCTOR' }) =>
-    api.post<{ user: UserProfile; tokens: { accessToken: string; refreshToken: string } }>('/auth/register', data),
-
-  refresh: (refreshToken: string) =>
-    api.post<{ accessToken: string; refreshToken: string }>('/auth/refresh', { refreshToken }),
-
-  logout: () =>
-    api.post('/auth/logout'),
+  register: (data: { email: string; password: string; firstName: string; lastName: string; role: 'STUDENT' | 'INSTRUCTOR'; instructorInviteCode?: string }) =>
+    api.post<AuthResponse>('/auth/register', data),
 
   me: () =>
-    api.get<UserProfile>('/auth/me'),
+    api.get<UserResponse>('/auth/me'),
 };
 
 export default api;

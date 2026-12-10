@@ -13,11 +13,13 @@ import { useToastHelpers } from '@/shared/ui/useToast';
 import { clsx } from 'clsx';
 
 const registerSchema = z.object({
-  fullName: z.string().min(2, 'Имя минимум 2 символа'),
+  firstName: z.string().min(2, 'Имя минимум 2 символа'),
+  lastName: z.string().min(2, 'Фамилия минимум 2 символа'),
   email: z.string().email('Некорректный email'),
   password: z.string().min(6, 'Пароль минимум 6 символов'),
   confirmPassword: z.string(),
   role: z.enum(['STUDENT', 'INSTRUCTOR']),
+  instructorInviteCode: z.string().optional(),
 }).refine((data) => data.password === data.confirmPassword, {
   message: 'Пароли не совпадают',
   path: ['confirmPassword'],
@@ -33,7 +35,7 @@ export function RegisterPage() {
 
   const { register, handleSubmit, watch, formState: { errors } } = useForm<RegisterForm>({
     resolver: zodResolver(registerSchema),
-    defaultValues: { fullName: '', email: '', password: '', confirmPassword: '', role: 'STUDENT' },
+    defaultValues: { firstName: '', lastName: '', email: '', password: '', confirmPassword: '', role: 'STUDENT', instructorInviteCode: '' },
   });
 
   const selectedRole = watch('role');
@@ -42,9 +44,14 @@ export function RegisterPage() {
     setIsLoading(true);
     try {
       const response = await authApi.register({
-        fullName: data.fullName, email: data.email, password: data.password, role: data.role,
+        firstName: data.firstName,
+        lastName: data.lastName,
+        email: data.email,
+        password: data.password,
+        role: data.role,
+        instructorInviteCode: data.instructorInviteCode || undefined,
       });
-      setAuth(response.data.user, response.data.tokens);
+      setAuth(response.data.user, { accessToken: response.data.token });
       navigate('/dashboard');
     } catch (err: unknown) {
       toastError('Ошибка', err instanceof Error ? err.message : 'Ошибка регистрации');
@@ -63,7 +70,10 @@ export function RegisterPage() {
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
-            <Input label="Полное имя" placeholder="Иван Иванов" error={errors.fullName?.message} {...register('fullName')} leftIcon={<User className="h-5 w-5 text-muted" />} disabled={isLoading} />
+            <div className="grid grid-cols-2 gap-4">
+              <Input label="Имя" placeholder="Иван" error={errors.firstName?.message} {...register('firstName')} leftIcon={<User className="h-5 w-5 text-muted" />} disabled={isLoading} />
+              <Input label="Фамилия" placeholder="Иванов" error={errors.lastName?.message} {...register('lastName')} leftIcon={<User className="h-5 w-5 text-muted" />} disabled={isLoading} />
+            </div>
             <Input label="Email" type="email" placeholder="student@university.edu" error={errors.email?.message} {...register('email')} leftIcon={<Mail className="h-5 w-5 text-muted" />} disabled={isLoading} />
             <Input label="Пароль" type="password" placeholder="••••••••" error={errors.password?.message} {...register('password')} leftIcon={<Lock className="h-5 w-5 text-muted" />} disabled={isLoading} />
             <Input label="Подтвердите пароль" type="password" placeholder="••••••••" error={errors.confirmPassword?.message} {...register('confirmPassword')} leftIcon={<Lock className="h-5 w-5 text-muted" />} disabled={isLoading} />
@@ -82,6 +92,9 @@ export function RegisterPage() {
                 ))}
               </div>
             </div>
+            {selectedRole === 'INSTRUCTOR' && (
+              <Input label="Код приглашения (опционально)" placeholder="INSTRUCTOR-2024" error={errors.instructorInviteCode?.message} {...register('instructorInviteCode')} disabled={isLoading} />
+            )}
             <Button type="submit" className="w-full" size="lg" loading={isLoading}>Зарегистрироваться</Button>
           </form>
         </CardContent>

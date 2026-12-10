@@ -51,31 +51,31 @@ function PublicRoute({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
-function PrivateLayout({ children }: { children: React.ReactNode }) {
+function PrivateLayout() {
   return (
     <Layout>
       <ProtectedRoute allowedRoles={['STUDENT', 'INSTRUCTOR']}>
-        {children}
+        <Outlet />
       </ProtectedRoute>
     </Layout>
   );
 }
 
-function StudentLayout({ children }: { children: React.ReactNode }) {
+function StudentLayout() {
   return (
     <Layout>
       <ProtectedRoute allowedRoles={['STUDENT']}>
-        {children}
+        <Outlet />
       </ProtectedRoute>
     </Layout>
   );
 }
 
-function InstructorLayout({ children }: { children: React.ReactNode }) {
+function InstructorLayout() {
   return (
     <Layout>
       <ProtectedRoute allowedRoles={['INSTRUCTOR']}>
-        {children}
+        <Outlet />
       </ProtectedRoute>
     </Layout>
   );

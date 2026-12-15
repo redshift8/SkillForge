@@ -6,7 +6,18 @@ import type { AssignmentSummary, Assignment, Submission } from '@/shared/api/typ
 export function useAssignments(params?: { courseId?: number; status?: string }) {
   return useQuery({
     queryKey: ['assignments', params],
-    queryFn: () => assignmentsApi.list(params),
+    queryFn: async () => {
+      const res = await assignmentsApi.list(params);
+      return res.data.content;
+    },
+    staleTime: 2 * 60 * 1000,
+  });
+}
+
+export function useAssignmentsPage(params?: { courseId?: number; status?: string; page?: number; size?: number }) {
+  return useQuery({
+    queryKey: ['assignments-page', params],
+    queryFn: async () => (await assignmentsApi.list(params)).data,
     staleTime: 2 * 60 * 1000,
   });
 }
@@ -14,7 +25,7 @@ export function useAssignments(params?: { courseId?: number; status?: string }) 
 export function useAssignment(id: number) {
   return useQuery({
     queryKey: ['assignment', id],
-    queryFn: () => assignmentsApi.get(id),
+    queryFn: async () => (await assignmentsApi.get(id)).data,
     enabled: !!id,
     staleTime: 2 * 60 * 1000,
   });
@@ -34,12 +45,27 @@ export function useCreateAssignment() {
   });
 }
 
+export function useUpdateJudgeConfig(id: number) {
+  const queryClient = useQueryClient();
+  const { success, error: showError } = useToastHelpers();
+
+  return useMutation({
+    mutationFn: (data: { starterCode: string | null; testCases: { inputData: string | null; expectedOutput: string; orderIndex?: number; isHidden: boolean }[] }) =>
+      assignmentsApi.updateJudgeConfig(id, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['assignment', id] });
+      success('Сохранено', 'Настройки автопроверки обновлены');
+    },
+    onError: (err) => showError('Ошибка', err instanceof Error ? err.message : 'Не удалось сохранить'),
+  });
+}
+
 export function useSubmitAssignment() {
   const queryClient = useQueryClient();
   const { success } = useToastHelpers();
 
   return useMutation({
-    mutationFn: (data: { assignmentId: number; studentComment: string; attachments: { artifactType: string; url: string }[] }) =>
+    mutationFn: (data: { assignmentId: number; studentComment: string; code?: string | null; attachments: { artifactType: string; url: string }[] }) =>
       submissionsApi.submit(data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['assignments'] });

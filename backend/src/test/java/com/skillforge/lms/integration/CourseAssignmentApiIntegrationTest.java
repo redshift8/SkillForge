@@ -36,8 +36,10 @@ class CourseAssignmentApiIntegrationTest extends ApiIntegrationTestBase {
                 json(null, student.token()), JsonNode.class);
         assertThat(assignments.getStatusCode()).isEqualTo(HttpStatus.OK);
         JsonNode assignmentsBody = responseBody(assignments);
-        assertThat(assignmentsBody.isArray()).isTrue();
-        assertThat(assignmentsBody.get(0).path("title").asText()).isEqualTo("REST Lab");
+        // GET /api/assignments returns a Spring Page, not a bare array.
+        assertThat(assignmentsBody.path("content").isArray()).isTrue();
+        assertThat(assignmentsBody.path("content").get(0).path("title").asText()).isEqualTo("REST Lab");
+        assertThat(assignmentsBody.path("totalElements").asLong()).isEqualTo(1);
 
         ResponseEntity<JsonNode> group = rest.postForEntity("/api/groups",
                 json(Map.of("name", "Backend Group"), instructor.token()), JsonNode.class);
@@ -68,8 +70,10 @@ class CourseAssignmentApiIntegrationTest extends ApiIntegrationTestBase {
                 json(null, student.token()), JsonNode.class);
         assertThat(leaderboard.getStatusCode()).isEqualTo(HttpStatus.OK);
         JsonNode leaderboardBody = responseBody(leaderboard);
-        assertThat(leaderboardBody).hasSize(1);
-        assertThat(leaderboardBody.get(0).path("studentId").asLong()).isEqualTo(student.user().id());
+        // GET /api/leaderboard returns a Spring Page, not a bare array.
+        assertThat(leaderboardBody.path("content")).hasSize(1);
+        assertThat(leaderboardBody.path("content").get(0).path("studentId").asLong())
+                .isEqualTo(student.user().id());
 
         ResponseEntity<JsonNode> forbidden = rest.exchange("/api/courses", HttpMethod.POST,
                 json(Map.of("code", "NO-" + System.nanoTime(), "title", "Forbidden"), student.token()),

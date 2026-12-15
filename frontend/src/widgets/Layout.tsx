@@ -1,7 +1,7 @@
 import { ReactNode } from 'react';
 import { Outlet, NavLink, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '@/features/auth/authStore';
-import { LogOut, LayoutDashboard, FolderKanban, Target, Trophy, User, Settings, Menu, ChevronDown } from 'lucide-react';
+import { LogOut, LayoutDashboard, FolderKanban, Target, Trophy, User, Settings, Shield, Menu, ChevronDown } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/shared/ui/Avatar';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from '@/shared/ui/DropdownMenu';
 import { Button } from '@/shared/ui/Button';
@@ -16,6 +16,7 @@ const navItems = [
   { path: '/leaderboard', label: 'Рейтинг', icon: Trophy, roles: ['STUDENT'] },
   { path: '/profile', label: 'Профиль', icon: User, roles: ['STUDENT'] },
   { path: '/instructor', label: 'Панель преподавателя', icon: Settings, roles: ['INSTRUCTOR'] },
+  { path: '/admin', label: 'Админ-панель', icon: Shield, roles: ['ADMIN'] },
 ];
 
 interface LayoutProps {

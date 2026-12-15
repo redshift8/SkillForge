@@ -6,11 +6,12 @@ import com.skillforge.lms.service.CourseService;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
-
-import java.util.List;
 
 @RestController
 @RequestMapping("/api/courses")
@@ -20,8 +21,8 @@ public class CourseController {
     private final CourseService courseService;
 
     @GetMapping
-    public List<CourseResponse> list() {
-        return courseService.list();
+    public Page<CourseResponse> list(@PageableDefault(size = 20) Pageable pageable) {
+        return courseService.list(pageable);
     }
 
     @PostMapping

@@ -26,7 +26,7 @@ export function useLogin() {
       setAuth(userData, { accessToken: token });
       queryClient.setQueryData(['user'], userData);
       success('Успешно', 'Добро пожаловать в SkillForge!');
-      navigate('/dashboard');
+      navigate(user.role === 'INSTRUCTOR' ? '/instructor' : '/dashboard');
     },
   });
 }

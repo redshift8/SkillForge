@@ -7,6 +7,8 @@ import com.skillforge.lms.repository.NotificationRepository;
 import com.skillforge.lms.repository.QuestProgressRepository;
 import com.skillforge.lms.repository.QuestRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -23,20 +25,22 @@ public class QuestEngineService {
     private final NotificationRepository notificationRepository;
     private final ActivityLogRepository activityLogRepository;
 
-    @Transactional
-    public List<QuestProgressResponse> list() {
+    @Transactional(readOnly = true)
+    public Page<QuestProgressResponse> list(Pageable pageable) {
         User student = authService.getCurrentUser();
-        return questRepository.findAll().stream().map(quest ->
+        var allQuests = questRepository.findAll();
+        var page = new org.springframework.data.domain.PageImpl<>(allQuests, pageable, allQuests.size());
+        return page.map(quest ->
                 questProgressRepository.findByStudentAndQuest(student, quest)
                         .orElseGet(() -> questProgressRepository.save(Objects.requireNonNull(QuestProgress.builder()
                                 .student(student).quest(quest).currentProgress(0).completed(false).build()))))
-                .map(QuestProgressResponse::from).toList();
+                .map(QuestProgressResponse::from);
     }
 
     @Transactional
     public void recordSubmission(User student) {
-        for (Quest quest : questRepository.findAll()) {
-            if (!tracksSubmission(quest.getType()) || quest.getTargetCount() == null) {
+        for (Quest quest : questRepository.findSubmissionTrackingQuests()) {
+            if (quest.getTargetCount() == null) {
                 continue;
             }
             QuestProgress progress = questProgressRepository.findByStudentAndQuest(student, quest)
@@ -64,13 +68,4 @@ public class QuestEngineService {
         }
     }
 
-    private boolean tracksSubmission(String type) {
-        if (type == null) {
-            return false;
-        }
-        String normalized = type.trim().toUpperCase();
-        return normalized.contains("SUBMISSION")
-                || normalized.contains("ASSIGNMENT")
-                || normalized.contains("LAB");
-    }
 }

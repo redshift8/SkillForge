@@ -10,6 +10,9 @@ import com.skillforge.lms.repository.StudentBadgeRepository;
 import com.skillforge.lms.repository.StudentGroupRepository;
 import com.skillforge.lms.repository.StudentProfileRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
 import org.springframework.lang.NonNull;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,7 +29,7 @@ public class LeaderboardService {
     private final StudentGroupRepository groupRepository;
 
     @Transactional(readOnly = true)
-    public List<LeaderboardEntryResponse> leaderboard(Long groupId, String sortBy) {
+    public Page<LeaderboardEntryResponse> leaderboard(Long groupId, String sortBy, Pageable pageable) {
         List<StudentProfile> profiles;
         if (groupId == null) {
             profiles = profileRepository.findAll();
@@ -44,16 +47,21 @@ public class LeaderboardService {
             default -> throw new BadRequestException("sortBy должен быть xp, level или streakDays");
         };
         profiles.sort(comparator.reversed().thenComparing(profile -> profile.getUser().getId()));
-        List<User> users = profiles.stream()
-                .map((@NonNull StudentProfile profile) -> profile.getUser()).toList();
-        return IntStream.range(0, profiles.size()).mapToObj(i -> {
-            StudentProfile profile = profiles.get(i);
-            User user = users.get(i);
+
+        int start = (int) pageable.getOffset();
+        int end = Math.min(start + pageable.getPageSize(), profiles.size());
+        List<StudentProfile> pagedProfiles = profiles.subList(start, end);
+
+        List<LeaderboardEntryResponse> content = IntStream.range(start, end).mapToObj(i -> {
+            StudentProfile profile = pagedProfiles.get(i - start);
+            User user = profile.getUser();
             List<String> badges = studentBadgeRepository.findByStudent(user).stream()
                     .limit(3).map(sb -> sb.getBadge().getName()).toList();
             return new LeaderboardEntryResponse(i + 1, user.getId(),
                     user.getFirstName() + " " + user.getLastName(),
                     profile.getLevel(), profile.getCurrentXp(), profile.getStreakDays(), badges);
         }).toList();
+
+        return new PageImpl<>(content, pageable, profiles.size());
     }
 }

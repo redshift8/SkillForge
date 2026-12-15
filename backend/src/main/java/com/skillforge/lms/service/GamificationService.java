@@ -44,10 +44,16 @@ public class GamificationService {
         int diff = requestedXp - previouslyAwarded;
         if (diff <= 0) return 0;
 
+        // Atomic XP update to prevent race conditions
+        int updatedRows = studentProfileRepository.addXp(student.getId(), diff);
+        if (updatedRows == 0) {
+            throw new IllegalStateException("Student profile not found");
+        }
+
         StudentProfile profile = studentProfileRepository.findByUser(student)
                 .orElseThrow(() -> new IllegalStateException("Student profile not found"));
 
-        profile.setCurrentXp(profile.getCurrentXp() + diff);
+        // Recalculate level after XP update
         while (profile.getCurrentXp() >= profile.getLevel() * 500) {
             profile.setLevel(profile.getLevel() + 1);
         }

@@ -51,7 +51,10 @@ export function RegisterPage() {
         role: data.role,
         instructorInviteCode: data.instructorInviteCode || undefined,
       });
-      setAuth(response.data.user, { accessToken: response.data.token });
+      setAuth(response.data.user, { 
+        accessToken: response.data.token, 
+        refreshToken: response.data.refreshToken 
+      });
       navigate('/dashboard');
     } catch (err: unknown) {
       toastError('Ошибка', err instanceof Error ? err.message : 'Ошибка регистрации');

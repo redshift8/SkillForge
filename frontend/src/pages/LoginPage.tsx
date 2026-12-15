@@ -37,8 +37,11 @@ export function LoginPage() {
     setIsLoading(true);
     try {
       const response = await authApi.login(data);
-      setAuth(response.data.user, { accessToken: response.data.token });
-      navigate('/dashboard');
+      setAuth(response.data.user, { 
+        accessToken: response.data.token, 
+        refreshToken: response.data.refreshToken 
+      });
+      navigate(response.data.user.role === 'INSTRUCTOR' ? '/instructor' : '/dashboard');
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : 'Ошибка входа';
       toastError('Ошибка', message);

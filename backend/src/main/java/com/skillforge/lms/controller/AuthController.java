@@ -26,9 +26,24 @@ public class AuthController {
         return authService.login(request);
     }
 
+    @PostMapping("/refresh")
+    public AuthResponse refresh(@RequestBody(required = false) RefreshRequest request) {
+        String refreshToken = request != null ? request.refreshToken() : null;
+        return authService.refresh(refreshToken);
+    }
+
+    @PostMapping("/logout")
+    @SecurityRequirement(name = "bearerAuth")
+    public void logout(@RequestBody(required = false) RefreshRequest request) {
+        String refreshToken = request != null ? request.refreshToken() : null;
+        authService.logout(refreshToken);
+    }
+
     @GetMapping("/me")
     @SecurityRequirement(name = "bearerAuth")
     public UserResponse me() {
         return authService.me();
     }
+
+    public record RefreshRequest(String refreshToken) {}
 }

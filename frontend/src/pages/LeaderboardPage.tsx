@@ -1,92 +1,141 @@
-import { Trophy, TrendingUp, User, Filter, ChevronDown, Flame } from 'lucide-react';
+import { Trophy, Flame, Loader2, AlertTriangle, RefreshCw } from 'lucide-react';
 import { useState } from 'react';
-import { Card, CardHeader, CardTitle, CardContent } from '@/shared/ui/Card';
+import { Card, CardContent } from '@/shared/ui/Card';
 import { Button } from '@/shared/ui/Button';
 import { Badge } from '@/shared/ui/Badge';
-import { Avatar, AvatarFallback, AvatarImage } from '@/shared/ui/Avatar';
+import { Avatar, AvatarFallback } from '@/shared/ui/Avatar';
+import { useLeaderboard } from '@/features/leaderboard/hooks';
+import { clsx } from 'clsx';
 
-const mockLeaderboard = [
-  { rank: 1, name: 'Александр К.', xp: 3420, level: 12, avatar: null, streak: 15, role: 'STUDENT' },
-  { rank: 2, name: 'Мария С.', xp: 3180, level: 11, avatar: null, streak: 12, role: 'STUDENT' },
-  { rank: 3, name: 'Дмитрий В.', xp: 2950, level: 11, avatar: null, streak: 10, role: 'STUDENT' },
-  { rank: 4, name: 'Анна П.', xp: 2720, level: 10, avatar: null, streak: 8, role: 'STUDENT' },
-  { rank: 5, name: 'Сергей М.', xp: 2580, level: 10, avatar: null, streak: 7, role: 'STUDENT' },
-  { rank: 6, name: 'Елена К.', xp: 2340, level: 9, avatar: null, streak: 5, role: 'STUDENT' },
-  { rank: 7, name: 'Иван С.', xp: 2100, level: 9, avatar: null, streak: 6, role: 'STUDENT' },
-  { rank: 8, name: 'Ольга В.', xp: 1980, level: 8, avatar: null, streak: 4, role: 'STUDENT' },
+type SortBy = 'xp' | 'level' | 'streakDays';
+
+const sortOptions: { value: SortBy; label: string }[] = [
+  { value: 'xp', label: 'По XP' },
+  { value: 'level', label: 'По уровню' },
+  { value: 'streakDays', label: 'По стрику' },
 ];
 
-const groups = ['Все группы', 'ИВТ-21', 'ИВТ-22', 'ПИ-21', 'ПИ-22'];
-
 export function LeaderboardPage() {
-  const [selectedGroup, setSelectedGroup] = useState('Все группы');
+  const [sortBy, setSortBy] = useState<SortBy>('xp');
+  const { data: entries, isLoading, error, refetch } = useLeaderboard({ sortBy });
 
   return (
     <div className="space-y-6 animate-in">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-display-md font-bold">Рейтинговая таблица</h1>
-          <p className="text-body text-muted mt-1">Сравнивайся с другими студентами</p>
+          <p className="text-body text-muted mt-1">
+            {entries ? `Участников: ${entries.length}` : 'Загрузка...'}
+          </p>
         </div>
         <div className="flex items-center gap-2">
-          <select value={selectedGroup} onChange={e => setSelectedGroup(e.target.value)} className="input w-auto min-w-[180px]">
-            {groups.map(g => <option key={g} value={g}>{g}</option>)}
+          <select
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value as SortBy)}
+            className="input w-auto min-w-[180px]"
+            aria-label="Сортировка"
+          >
+            {sortOptions.map((s) => (
+              <option key={s.value} value={s.value}>
+                {s.label}
+              </option>
+            ))}
           </select>
+          <Button variant="outline" onClick={() => refetch()} disabled={isLoading}>
+            <RefreshCw className={`h-4 w-4 mr-2 ${isLoading ? 'animate-spin' : ''}`} /> Обновить
+          </Button>
         </div>
       </div>
 
-      <Card>
-        <CardContent className="p-0">
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead>
-                <tr className="table-header">
-                  <th className="table-head w-16">#</th>
-                  <th className="table-head">Студент</th>
-                  <th className="table-head hidden sm:table-cell">Уровень</th>
-                  <th className="table-head">XP</th>
-                  <th className="table-head hidden md:table-cell">Стрик</th>
-                </tr>
-              </thead>
-              <tbody>
-                {mockLeaderboard.map((student, i) => (
-                  <tr key={student.name} className={clsx('table-row', i < 3 && 'bg-accent-xp/5')}>
-                    <td className="table-cell font-mono font-bold text-lg">
-                      {i < 3 ? (
-                        <span className={clsx('flex items-center gap-1', i === 0 && 'text-amber-400', i === 1 && 'text-slate-400', i === 2 && 'text-amber-700')}>
-                          <Trophy className="h-5 w-5" /> {student.rank}
-                        </span>
-                      ) : (
-                        student.rank
-                      )}
-                    </td>
-                    <td className="table-cell">
-                      <div className="flex items-center gap-3">
-                        <Avatar className="h-9 w-9">
-                          {student.avatar ? <AvatarImage src={student.avatar} alt={student.name} /> : <AvatarFallback>{student.name[0]}</AvatarFallback>}
-                        </Avatar>
-                        <div>
-                          <p className="font-medium">{student.name}</p>
-                          <p className="text-caption text-muted">{student.role === 'STUDENT' ? 'Студент' : 'Преподаватель'}</p>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="table-cell hidden sm:table-cell">
-                      <Badge variant="xp">Lv.{student.level}</Badge>
-                    </td>
-                    <td className="table-cell font-mono font-medium text-accent-xp">{student.xp.toLocaleString()}</td>
-                    <td className="table-cell hidden md:table-cell">
-                      <div className="flex items-center gap-1 text-body-sm text-streak">
-                        <Flame className="h-3.5 w-3.5" /> {student.streak}
-                      </div>
-                    </td>
+      {isLoading && (
+        <Card>
+          <CardContent className="p-6 space-y-3">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <div key={i} className="h-10 w-full animate-pulse rounded-lg bg-card border border-border" />
+            ))}
+          </CardContent>
+        </Card>
+      )}
+
+      {error && (
+        <Card variant="hover">
+          <CardContent className="p-6 text-center">
+            <AlertTriangle className="mx-auto mb-4 h-10 w-10 text-danger" />
+            <h3 className="font-medium mb-1">Не удалось загрузить рейтинг</h3>
+            <p className="text-body-sm text-muted mb-4">{error.message}</p>
+            <Button onClick={() => refetch()}>Попробовать снова</Button>
+          </CardContent>
+        </Card>
+      )}
+
+      {!isLoading && !error && entries && entries.length === 0 && (
+        <Card>
+          <CardContent className="p-10 text-center">
+            <Trophy className="mx-auto mb-4 h-12 w-12 text-muted" />
+            <h3 className="font-medium mb-1">Пока пусто</h3>
+            <p className="text-body-sm text-muted">Нет участников с профилями для рейтинга.</p>
+          </CardContent>
+        </Card>
+      )}
+
+      {!isLoading && !error && entries && entries.length > 0 && (
+        <Card>
+          <CardContent className="p-0">
+            <div className="overflow-x-auto">
+              <table className="w-full">
+                <thead>
+                  <tr className="table-header">
+                    <th className="table-head w-16">#</th>
+                    <th className="table-head">Студент</th>
+                    <th className="table-head hidden sm:table-cell">Уровень</th>
+                    <th className="table-head">XP</th>
+                    <th className="table-head hidden md:table-cell">Стрик</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </CardContent>
-      </Card>
+                </thead>
+                <tbody>
+                  {entries.map((student, i) => (
+                    <tr key={student.studentId} className={clsx('table-row', i < 3 && 'bg-accent-xp/5')}>
+                      <td className="table-cell font-mono font-bold text-lg">
+                        {i < 3 ? (
+                          <span className={clsx('flex items-center gap-1', i === 0 && 'text-amber-400', i === 1 && 'text-slate-400', i === 2 && 'text-amber-700')}>
+                            <Trophy className="h-5 w-5" /> {student.rank}
+                          </span>
+                        ) : (
+                          student.rank
+                        )}
+                      </td>
+                      <td className="table-cell">
+                        <div className="flex items-center gap-3">
+                          <Avatar className="h-9 w-9">
+                            <AvatarFallback>{student.fullName.charAt(0).toUpperCase()}</AvatarFallback>
+                          </Avatar>
+                          <div>
+                            <p className="font-medium">{student.fullName}</p>
+                            {student.topBadges.length > 0 && (
+                              <p className="text-caption text-muted">{student.topBadges.join(', ')}</p>
+                            )}
+                          </div>
+                        </div>
+                      </td>
+                      <td className="table-cell hidden sm:table-cell">
+                        <Badge variant="xp">Lv.{student.level}</Badge>
+                      </td>
+                      <td className="table-cell font-mono font-medium text-accent-xp">
+                        {student.currentXp.toLocaleString()}
+                      </td>
+                      <td className="table-cell hidden md:table-cell">
+                        <div className="flex items-center gap-1 text-body-sm text-streak">
+                          <Flame className="h-3.5 w-3.5" /> {student.streakDays}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       <Card variant="hover">
         <CardContent className="text-center py-8">
@@ -98,5 +147,3 @@ export function LeaderboardPage() {
     </div>
   );
 }
-
-import { clsx } from 'clsx';

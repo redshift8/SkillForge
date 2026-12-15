@@ -93,8 +93,10 @@ class SubmissionGamificationApiIntegrationTest extends ApiIntegrationTestBase {
         ResponseEntity<JsonNode> quests = rest.exchange("/api/quests", HttpMethod.GET,
                 json(null, student.token()), JsonNode.class);
         JsonNode questsBody = responseBody(quests);
-        assertThat(questsBody.get(0).path("isCompleted").asBoolean()).isTrue();
-        assertThat(questsBody.get(0).path("currentProgress").asInt()).isEqualTo(1);
+        // GET /api/quests returns a Spring Page, not a bare array.
+        assertThat(questsBody.path("content").size()).isEqualTo(1);
+        assertThat(questsBody.path("content").get(0).path("isCompleted").asBoolean()).isTrue();
+        assertThat(questsBody.path("content").get(0).path("currentProgress").asInt()).isEqualTo(1);
 
         ResponseEntity<JsonNode> notifications = rest.exchange("/api/notifications", HttpMethod.GET,
                 json(null, student.token()), JsonNode.class);

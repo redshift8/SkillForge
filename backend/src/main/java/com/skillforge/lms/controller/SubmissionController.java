@@ -7,11 +7,12 @@ import com.skillforge.lms.service.SubmissionService;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
-
-import java.util.List;
 
 @RestController
 @RequestMapping("/api/submissions")
@@ -29,8 +30,9 @@ public class SubmissionController {
 
     @GetMapping("/pending")
     @PreAuthorize("hasRole('INSTRUCTOR')")
-    public List<SubmissionResponse> pending(@RequestParam(required = false) Long courseId) {
-        return submissionService.pending(courseId);
+    public Page<SubmissionResponse> pending(@RequestParam(required = false) Long courseId,
+                                             @PageableDefault(size = 20) Pageable pageable) {
+        return submissionService.pending(courseId, pageable);
     }
 
     @PutMapping("/{id}/grade")

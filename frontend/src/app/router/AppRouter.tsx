@@ -10,8 +10,15 @@ import { QuestsPage } from '@/pages/QuestsPage';
 import { LeaderboardPage } from '@/pages/LeaderboardPage';
 import { ProfilePage } from '@/pages/ProfilePage';
 import { InstructorPage } from '@/pages/InstructorPage';
+import { AdminPage } from '@/pages/AdminPage';
 
-function ProtectedRoute({ children, allowedRoles }: { children: React.ReactNode; allowedRoles?: ('STUDENT' | 'INSTRUCTOR')[] }) {
+function homeFor(role?: 'STUDENT' | 'INSTRUCTOR' | 'ADMIN' | null): string {
+  if (role === 'INSTRUCTOR') return '/instructor';
+  if (role === 'ADMIN') return '/admin';
+  return '/dashboard';
+}
+
+function ProtectedRoute({ children, allowedRoles }: { children: React.ReactNode; allowedRoles?: ('STUDENT' | 'INSTRUCTOR' | 'ADMIN')[] }) {
   const { isAuthenticated, isLoading, user } = useAuthStore();
 
   if (isLoading) {
@@ -27,14 +34,14 @@ function ProtectedRoute({ children, allowedRoles }: { children: React.ReactNode;
   }
 
   if (allowedRoles && user && !allowedRoles.includes(user.role)) {
-    return <Navigate to="/dashboard" replace />;
+    return <Navigate to={homeFor(user.role)} replace />;
   }
 
   return <>{children}</>;
 }
 
 function PublicRoute({ children }: { children: React.ReactNode }) {
-  const { isAuthenticated, isLoading } = useAuthStore();
+  const { isAuthenticated, isLoading, user } = useAuthStore();
 
   if (isLoading) {
     return (
@@ -45,7 +52,7 @@ function PublicRoute({ children }: { children: React.ReactNode }) {
   }
 
   if (isAuthenticated) {
-    return <Navigate to="/dashboard" replace />;
+    return <Navigate to={homeFor(user?.role)} replace />;
   }
 
   return <>{children}</>;
@@ -81,6 +88,16 @@ function InstructorLayout() {
   );
 }
 
+function AdminLayout() {
+  return (
+    <Layout>
+      <ProtectedRoute allowedRoles={['ADMIN']}>
+        <Outlet />
+      </ProtectedRoute>
+    </Layout>
+  );
+}
+
 export function AppRouter() {
   return (
     <Routes>
@@ -101,6 +118,10 @@ export function AppRouter() {
 
       <Route element={<InstructorLayout />}>
         <Route path="/instructor" element={<InstructorPage />} />
+      </Route>
+
+      <Route element={<AdminLayout />}>
+        <Route path="/admin" element={<AdminPage />} />
       </Route>
 
       <Route path="*" element={<Navigate to="/dashboard" replace />} />

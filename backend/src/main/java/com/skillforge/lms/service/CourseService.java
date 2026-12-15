@@ -8,11 +8,11 @@ import com.skillforge.lms.entity.UserRole;
 import com.skillforge.lms.exception.ResourceNotFoundException;
 import com.skillforge.lms.repository.CourseRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.lang.NonNull;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -20,11 +20,12 @@ public class CourseService {
     private final CourseRepository courseRepository;
     private final AuthService authService;
 
-    public List<CourseResponse> list() {
+    @Transactional(readOnly = true)
+    public Page<CourseResponse> list(Pageable pageable) {
         User user = authService.getCurrentUser();
-        List<Course> courses = user.getRole() == UserRole.ROLE_INSTRUCTOR
-                ? courseRepository.findByInstructor(user) : courseRepository.findAll();
-        return courses.stream().map(CourseResponse::from).toList();
+        Page<Course> courses = user.getRole() == UserRole.ROLE_INSTRUCTOR
+                ? courseRepository.findByInstructor(user, pageable) : courseRepository.findAll(pageable);
+        return courses.map(CourseResponse::from);
     }
 
     @Transactional

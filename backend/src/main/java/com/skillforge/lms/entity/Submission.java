@@ -27,6 +27,10 @@ public class Submission {
     @Column(columnDefinition = "TEXT")
     private String studentComment;
 
+    /** Исходный код, отправленный на автопроверку. */
+    @Column(columnDefinition = "TEXT")
+    private String code;
+
     @Column(columnDefinition = "TEXT")
     private String instructorFeedback;
 

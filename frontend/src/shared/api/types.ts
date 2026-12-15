@@ -1,13 +1,42 @@
+export interface Page<T> {
+  content: T[];
+  totalElements: number;
+  totalPages: number;
+  number: number;
+  size: number;
+  first: boolean;
+  last: boolean;
+  empty: boolean;
+}
+
 export interface Assignment {
   id: number;
   title: string;
   courseName: string;
   maxXp: number;
-  deadline: string;
-  description?: string;
-  checklist?: string;
-  submissionStatus?: 'PENDING' | 'GRADED' | 'NEEDS_REVISION';
+  deadline: string | null;
+  description?: string | null;
+  checklist?: string | null;
+  submissionStatus?: 'PENDING' | 'GRADED' | 'NEEDS_REVISION' | null;
   submissions?: Submission[];
+  starterCode?: string | null;
+  testCases?: TestCase[] | null;
+}
+
+export interface TestCase {
+  id: number;
+  inputData: string | null;
+  expectedOutput: string;
+  orderIndex: number;
+  isHidden: boolean;
+}
+
+export interface JudgeTestResult {
+  index: number;
+  passed: boolean;
+  expected: string | null;
+  actual: string | null;
+  hidden: boolean;
 }
 
 export interface AssignmentSummary {
@@ -15,8 +44,11 @@ export interface AssignmentSummary {
   title: string;
   courseName: string;
   maxXp: number;
-  deadline: string;
-  submissionStatus: 'PENDING' | 'GRADED' | 'NEEDS_REVISION';
+  deadline: string | null;
+  description: string | null;
+  checklist: string | null;
+  submissionStatus: 'PENDING' | 'GRADED' | 'NEEDS_REVISION' | null;
+  submissions: Submission[] | null;
 }
 
 export interface ChecklistItem {
@@ -38,6 +70,10 @@ export interface Submission {
   instructorFeedback?: string;
   submittedAt: string;
   attachments?: Attachment[];
+  code?: string | null;
+  judgePassed?: number | null;
+  judgeTotal?: number | null;
+  judgeResults?: JudgeTestResult[] | null;
 }
 
 export interface Attachment {
@@ -108,7 +144,7 @@ export interface Course {
 }
 
 export interface DashboardResponse {
-  user: unknown;
+  user: UserResponse;
   activeQuests: QuestProgress[];
   assignments: Assignment[];
   recentActivity: Record<string, unknown>[];

@@ -29,6 +29,10 @@ public class Assignment {
     @Column(columnDefinition = "TEXT")
     private String checklist;
 
+    /** Стартовый код для автопроверяемых заданий. */
+    @Column(name = "starter_code", columnDefinition = "TEXT")
+    private String starterCode;
+
     @Builder.Default
     private Integer maxXp = 100;
 

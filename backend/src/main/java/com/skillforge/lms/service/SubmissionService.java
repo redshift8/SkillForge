@@ -1,12 +1,15 @@
 package com.skillforge.lms.service;
 
 import com.skillforge.lms.dto.request.*;
+import com.skillforge.lms.dto.response.JudgeResultResponse;
 import com.skillforge.lms.dto.response.SubmissionResponse;
 import com.skillforge.lms.entity.*;
 import com.skillforge.lms.exception.BadRequestException;
 import com.skillforge.lms.exception.ResourceNotFoundException;
 import com.skillforge.lms.repository.*;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -26,6 +29,8 @@ public class SubmissionService {
     private final NotificationRepository notificationRepository;
     private final ActivityLogRepository activityLogRepository;
     private final QuestEngineService questEngineService;
+    private final JudgeService judgeService;
+    private final TestCaseRepository testCaseRepository;
 
     @Transactional
     public SubmissionResponse submit(SubmissionRequest request) {
@@ -40,8 +45,17 @@ public class SubmissionService {
         if (previous != null) previous.setIsLatest(false);
 
         int attempt = previous == null ? 1 : previous.getAttemptNumber() + 1;
+        boolean autoJudge = request.code() != null && !request.code().isBlank();
+        List<TestCase> tests = autoJudge
+                ? testCaseRepository.findByAssignmentIdOrderByOrderIndexAsc(assignment.getId())
+                : List.of();
+        if (autoJudge && tests.isEmpty()
+                && (request.studentComment() == null || request.studentComment().isBlank())) {
+            throw new BadRequestException("У задания нет тест-кейсов: укажите ссылку на репозиторий");
+        }
         Submission submission = Submission.builder()
                 .assignment(assignment).student(student).studentComment(request.studentComment())
+                .code(request.code())
                 .status(SubmissionStatus.PENDING).attemptNumber(attempt).isLatest(true)
                 .submittedAt(OffsetDateTime.now(ZoneId.of("Asia/Almaty"))).build();
         final Submission savedSubmission = submissionRepository.save(Objects.requireNonNull(submission));
@@ -55,18 +69,42 @@ public class SubmissionService {
         questEngineService.recordSubmission(student);
         activityLogRepository.save(Objects.requireNonNull(ActivityLog.builder()
                 .user(student).activityType("SUBMISSION").details("Сдана работа: " + assignment.getTitle()).build()));
+
+        if (autoJudge && !tests.isEmpty()) {
+            JudgeResultResponse judge = judgeService.judge(request.code(), tests);
+            int xp = (int) Math.round(judge.passed() * assignment.getMaxXp() / (double) judge.total());
+            savedSubmission.setGrade(judge.passed());
+            savedSubmission.setXpAwarded(xp);
+            savedSubmission.setStatus(judge.passed() == judge.total()
+                    ? SubmissionStatus.GRADED : SubmissionStatus.NEEDS_REVISION);
+            String feedback = "Автопроверка: пройдено " + judge.passed() + " из " + judge.total()
+                    + " тестов, +" + xp + " XP";
+            if (judge.compileError() != null && !judge.compileError().isBlank()) {
+                feedback = "Ошибка компиляции:\n" + judge.compileError() + "\n" + feedback;
+            }
+            savedSubmission.setInstructorFeedback(feedback);
+            submissionRepository.save(savedSubmission);
+            gamificationService.awardXp(student, assignment, xp, "Автопроверка");
+            notificationRepository.save(Objects.requireNonNull(Notification.builder()
+                    .user(student).title("Автопроверка выполнена")
+                    .message(assignment.getTitle() + ": " + judge.passed() + "/" + judge.total()
+                            + " тестов, +" + xp + " XP").build()));
+            return SubmissionResponse.from(savedSubmission, attachmentResponses(savedSubmission), judge);
+        }
         return SubmissionResponse.from(savedSubmission, attachmentResponses(savedSubmission));
     }
 
     @Transactional(readOnly = true)
-    public List<SubmissionResponse> pending(Long courseId) {
+    public Page<SubmissionResponse> pending(Long courseId, Pageable pageable) {
         User instructor = authService.getCurrentUser();
-        List<Submission> submissions = submissionRepository
+        Page<Submission> submissions = submissionRepository
                 .findByStatusAndAssignment_Course_InstructorOrderBySubmittedAtAsc(
-                        SubmissionStatus.PENDING, instructor);
-        return submissions.stream()
+                        SubmissionStatus.PENDING, instructor, pageable);
+        List<SubmissionResponse> filtered = submissions.stream()
                 .filter(s -> courseId == null || s.getAssignment().getCourse().getId().equals(courseId))
-                .map(s -> SubmissionResponse.from(s, attachmentResponses(s))).toList();
+                .map(s -> SubmissionResponse.from(s, attachmentResponses(s)))
+                .toList();
+        return new org.springframework.data.domain.PageImpl<>(filtered, pageable, submissions.getTotalElements());
     }
 
     @Transactional(readOnly = true)

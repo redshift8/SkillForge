@@ -11,8 +11,10 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.lang.NonNull;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -21,10 +23,22 @@ import java.util.UUID;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("test")
-@TestPropertySource(properties = "skillforge.auth.instructor-invite-code=test-instructor-invite")
 public abstract class ApiIntegrationTestBase {
     @Autowired
     protected TestRestTemplate rest;
+
+    @Autowired
+    protected PasswordEncoder passwordEncoder;
+
+    @DynamicPropertySource
+    static void instructorInviteCodeHash(DynamicPropertyRegistry registry) {
+        // Use plain text for tests - AuthService supports both plain text and bcrypt hash
+        registry.add("skillforge.auth.instructor-invite-code-hash", () -> "test-instructor-invite");
+    }
+
+    protected String instructorInviteCodeHash() {
+        return passwordEncoder.encode("test-instructor-invite");
+    }
 
     protected AuthResponse register(UserRole role) {
         String suffix = UUID.randomUUID().toString().replace("-", "");

@@ -3,26 +3,36 @@ import { useAuthStore } from './authStore';
 import { authApi } from './api';
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const { setAuth, setLoading } = useAuthStore();
+  const { setAuth, setLoading, isAuthenticated, tokens } = useAuthStore();
 
   useEffect(() => {
     const initAuth = async () => {
-      const stored = localStorage.getItem('skillforge-auth');
-      if (stored) {
+      if (isAuthenticated && tokens?.accessToken) {
         try {
-          const { state } = JSON.parse(stored);
-          if (state?.isAuthenticated && state?.tokens?.accessToken) {
-            const response = await authApi.me();
-            setAuth(response.data, state.tokens);
-            return;
+          const response = await authApi.me();
+          setAuth(response.data, tokens);
+        } catch {
+          // If me() fails, try to refresh
+          if (tokens.refreshToken) {
+            try {
+              const refreshResponse = await authApi.refresh(tokens.refreshToken);
+              setAuth(refreshResponse.data.user, { 
+                accessToken: refreshResponse.data.token, 
+                refreshToken: refreshResponse.data.refreshToken 
+              });
+            } catch {
+              useAuthStore.getState().logout();
+            }
+          } else {
+            useAuthStore.getState().logout();
           }
-        } catch {}
+        }
       }
       setLoading(false);
     };
 
     initAuth();
-  }, [setAuth, setLoading]);
+  }, [isAuthenticated, tokens, setAuth, setLoading]);
 
   return <>{children}</>;
 }

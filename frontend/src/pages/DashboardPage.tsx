@@ -1,38 +1,79 @@
-import { LayoutDashboard, Flame, Target, Trophy, Clock, TrendingUp, Github } from 'lucide-react';
+import { LayoutDashboard, Flame, Target, Trophy, Clock, TrendingUp, Github, Loader2 } from 'lucide-react';
 import { Card, CardHeader, CardTitle, CardContent } from '@/shared/ui/Card';
 import { ProgressBar } from '@/shared/ui/ProgressBar';
 import { Badge } from '@/shared/ui/Badge';
 import { Pill } from '@/shared/ui/Pill';
 import { Button } from '@/shared/ui/Button';
 import { useAuthStore } from '@/features/auth/authStore';
+import { useStudentDashboard, useInstructorDashboard } from '@/features/dashboard/hooks';
 import { clsx } from 'clsx';
-
-const stats = [
-  { label: 'Уровень', value: '5', icon: TrendingUp, color: 'text-accent-level' },
-  { label: 'XP', value: '1,240', icon: Trophy, color: 'text-accent-xp' },
-  { label: 'Стрик', value: '12 дней', icon: Flame, color: 'text-streak' },
-  { label: 'Рейтинг', value: '#3', icon: Trophy, color: 'text-muted' },
-];
-
-const activeQuests = [
-  { id: 1, title: 'Ежедневный вход', progress: 1, max: 1, xp: 50, done: true },
-  { id: 2, title: 'Сдать 2 лабы на неделе', progress: 1, max: 2, xp: 200, done: false },
-  { id: 3, title: 'Получить оценку "Отлично"', progress: 0, max: 1, xp: 300, done: false },
-];
-
-const priorityAssignments = [
-  { id: 1, title: 'Лаб 3: REST API', course: 'Backend Dev', deadline: '2025-01-20', status: 'PENDING', xp: 150 },
-  { id: 2, title: 'Лаб 1: React Basics', course: 'Frontend', deadline: '2025-01-18', status: 'NEEDS_REVISION', xp: 100 },
-];
-
-const recentActivity = [
-  { id: 1, text: '+150 XP за сдачу Лаб 2', time: '2ч назад' },
-  { id: 2, text: 'Бейдж "Первая сдача"', time: '1 день назад' },
-  { id: 3, text: 'Достигнут 5 уровень!', time: '3 дня назад' },
-];
 
 export function DashboardPage() {
   const { user } = useAuthStore();
+  // Instructors get the instructor dashboard; students the student one. 403-safe either way.
+  const useInstructor = user?.role === 'INSTRUCTOR';
+  const studentQuery = useStudentDashboard(!useInstructor);
+  const instructorQuery = useInstructorDashboard(useInstructor);
+  const { data: dashboard, isLoading, error, refetch } = useInstructor ? instructorQuery : studentQuery;
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-background">
+        <div className="flex flex-col items-center gap-4">
+          <Loader2 className="animate-spin h-10 w-10 text-accent-xp" />
+          <p className="text-body text-muted">Загрузка дашборда...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-background">
+        <Card variant="hover" className="max-w-md">
+          <CardContent className="p-6 text-center">
+            <Trophy className="mx-auto mb-4 h-12 w-12 text-danger" />
+            <h3 className="text-heading-md mb-2">Ошибка загрузки</h3>
+            <p className="text-body text-muted mb-4">{error.message || 'Не удалось загрузить данные дашборда'}</p>
+            <Button onClick={() => refetch()} size="lg">
+              <Loader2 className="mr-2 h-4 w-4" /> Попробовать снова
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  const stats = [
+    { label: 'Уровень', value: dashboard?.user?.profile?.level?.toString() || '1', icon: TrendingUp, color: 'text-accent-level' },
+    { label: 'XP', value: dashboard?.user?.profile?.currentXp?.toLocaleString() || '0', icon: Trophy, color: 'text-accent-xp' },
+    { label: 'Стрик', value: `${dashboard?.user?.profile?.streakDays || 0} дней`, icon: Flame, color: 'text-streak' },
+    { label: 'Рейтинг', value: '#—', icon: Trophy, color: 'text-muted' },
+  ];
+
+  const activeQuests = dashboard?.activeQuests?.map((q: any) => ({
+    id: q.id,
+    title: q.title,
+    progress: q.currentProgress,
+    max: q.targetCount,
+    xp: q.rewardXp,
+    done: q.isCompleted,
+  })) || [];
+
+  const priorityAssignments = dashboard?.assignments?.slice(0, 3).map((a: any) => ({
+    id: a.id,
+    title: a.title,
+    course: a.courseName,
+    deadline: a.deadline,
+    status: a.submissionStatus || 'PENDING',
+    xp: a.maxXp,
+  })) || [];
+
+  const recentActivity = dashboard?.recentActivity?.map((a: any, i: number) => ({
+    id: i,
+    text: `${a.activityType}: ${a.details}`,
+    time: a.createdAt ? new Date(a.createdAt).toLocaleString('ru-RU') : '',
+  })) || [];
 
   return (
     <div className="space-y-6 animate-in">

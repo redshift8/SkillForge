@@ -9,6 +9,7 @@ export { EmptyState } from './EmptyState';
 export { Toaster } from './Toaster';
 export { useToast, useToastHelpers, ToastProviderComponent } from './useToast';
 export { Avatar, AvatarImage, AvatarFallback } from './Avatar';
+export { ErrorBoundary, withErrorBoundary } from './ErrorBoundary';
 export {
   DropdownMenu,
   DropdownMenuTrigger,

@@ -24,6 +24,7 @@ public class SubmissionService {
     private final SubmissionRepository submissionRepository;
     private final SubmissionAttachmentRepository attachmentRepository;
     private final AssignmentRepository assignmentRepository;
+    private final CourseEnrollmentRepository courseEnrollmentRepository;
     private final AssignmentService assignmentService;
     private final AuthService authService;
     private final GamificationService gamificationService;
@@ -43,6 +44,10 @@ public class SubmissionService {
         Assignment assignment = assignmentRepository.findByIdForUpdate(
                         Objects.requireNonNull(request.assignmentId(), "assignmentId"))
                 .orElseThrow(() -> new ResourceNotFoundException("Задание не найдено"));
+        if (student.getRole() == UserRole.ROLE_STUDENT
+                && !courseEnrollmentRepository.existsByCourseAndStudent(assignment.getCourse(), student)) {
+            throw new org.springframework.security.access.AccessDeniedException("Вы не записаны на курс этого задания");
+        }
         OffsetDateTime now = OffsetDateTime.now(ZoneId.of("Asia/Almaty"));
         if (assignment.getDeadline() != null && now.isAfter(assignment.getDeadline())) {
             throw new BadRequestException("Срок сдачи задания истёк");

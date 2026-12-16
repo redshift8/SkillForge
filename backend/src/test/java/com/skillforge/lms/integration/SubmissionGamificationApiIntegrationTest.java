@@ -30,6 +30,7 @@ class SubmissionGamificationApiIntegrationTest extends ApiIntegrationTestBase {
         JsonNode course = rest.postForObject("/api/courses",
                 json(Map.of("code", "XP-" + System.nanoTime(), "title", "Gamification",
                         "semester", "Fall 2026"), instructor.token()), JsonNode.class);
+        enrollStudent(course.path("id").asLong(), student, instructor);
         JsonNode assignment = rest.postForObject("/api/assignments",
                 json(Map.of("courseId", course.path("id").asLong(), "title", "XP Lab",
                         "maxXp", 500), instructor.token()), JsonNode.class);

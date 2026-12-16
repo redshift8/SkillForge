@@ -1,6 +1,8 @@
 package com.skillforge.lms.config;
 
+import com.skillforge.lms.entity.CourseEnrollment;
 import com.skillforge.lms.entity.*;
+import com.skillforge.lms.repository.CourseEnrollmentRepository;
 import com.skillforge.lms.repository.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.boot.ApplicationRunner;
@@ -31,10 +33,11 @@ public class DemoDataConfig {
                               QuestRepository questRepository,
                               QuestProgressRepository questProgressRepository,
                               TestCaseRepository testCaseRepository,
+                              CourseEnrollmentRepository enrollmentRepository,
                               PasswordEncoder passwordEncoder) {
         return args -> seed(userRepository, studentProfileRepository, courseRepository,
                 assignmentRepository, submissionRepository, questRepository,
-                questProgressRepository, testCaseRepository, passwordEncoder);
+                questProgressRepository, testCaseRepository, enrollmentRepository, passwordEncoder);
     }
 
     @Transactional
@@ -46,6 +49,7 @@ public class DemoDataConfig {
               QuestRepository questRepository,
               QuestProgressRepository questProgressRepository,
               TestCaseRepository testCaseRepository,
+              CourseEnrollmentRepository enrollmentRepository,
               PasswordEncoder passwordEncoder) {
 
         if (userRepository.findByEmail("teacher@skillforge.test").isPresent()) {
@@ -78,6 +82,7 @@ public class DemoDataConfig {
                 .code("IT-101").title("Java Spring")
                 .description("Основы Spring Boot: DI, JPA, REST")
                 .semester("Fall 2026").instructor(teacher).build());
+        enrollmentRepository.save(CourseEnrollment.builder().course(course).student(student).build());
 
         Assignment lab1 = assignmentRepository.save(Assignment.builder()
                 .course(course).title("Лабораторная 1: REST API").maxXp(500)

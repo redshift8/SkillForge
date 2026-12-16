@@ -21,6 +21,7 @@ class AssignmentDetailStatusTest extends ApiIntegrationTestBase {
         JsonNode course = rest.postForObject("/api/courses",
                 json(Map.of("code", "DS-" + System.nanoTime(), "title", "Detail Status",
                         "semester", "Fall 2026"), instructor.token()), JsonNode.class);
+        enrollStudent(course.path("id").asLong(), student, instructor);
         JsonNode assignment = rest.postForObject("/api/assignments",
                 json(Map.of("courseId", course.path("id").asLong(), "title", "Detail Lab",
                         "maxXp", 200), instructor.token()), JsonNode.class);

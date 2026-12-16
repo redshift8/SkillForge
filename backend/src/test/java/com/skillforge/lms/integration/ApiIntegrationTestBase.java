@@ -8,6 +8,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.lang.NonNull;
@@ -42,6 +43,12 @@ public abstract class ApiIntegrationTestBase {
 
     protected String instructorInviteCodeHash() {
         return TEST_INVITE_HASH;
+    }
+
+    /** Записывает студента на курс от имени инструктора (без проверки ответа: тест упадёт сам, если запись не прошла). */
+    protected void enrollStudent(long courseId, AuthResponse student, AuthResponse instructor) {
+        rest.exchange("/api/courses/" + courseId + "/students/" + student.user().id(),
+                HttpMethod.PUT, json(null, instructor.token()), Void.class);
     }
 
     protected AuthResponse register(UserRole role) {

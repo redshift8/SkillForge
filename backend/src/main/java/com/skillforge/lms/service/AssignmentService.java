@@ -8,6 +8,7 @@ import com.skillforge.lms.dto.response.TestCaseResponse;
 import com.skillforge.lms.entity.*;
 import com.skillforge.lms.exception.ResourceNotFoundException;
 import com.skillforge.lms.repository.AssignmentRepository;
+import com.skillforge.lms.repository.CourseEnrollmentRepository;
 import com.skillforge.lms.repository.SubmissionAttachmentRepository;
 import com.skillforge.lms.repository.SubmissionRepository;
 import com.skillforge.lms.repository.TestCaseRepository;
@@ -31,13 +32,29 @@ public class AssignmentService {
     private final TestCaseRepository testCaseRepository;
     private final CourseService courseService;
     private final AuthService authService;
+    private final CourseEnrollmentRepository courseEnrollmentRepository;
+
+    /** Студент видит задания только курсов, на которые записан. Инструкторы и админ — без ограничений. */
+    private void assertCanViewCourse(Course course, User user) {
+        if (user.getRole() == UserRole.ROLE_STUDENT
+                && !courseEnrollmentRepository.existsByCourseAndStudent(course, user)) {
+            throw new org.springframework.security.access.AccessDeniedException("Вы не записаны на этот курс");
+        }
+    }
 
     @Transactional(readOnly = true)
     public Page<AssignmentResponse> list(Long courseId, SubmissionStatus status, Pageable pageable) {
         User user = authService.getCurrentUser();
         Page<Assignment> assignments;
         if (courseId != null) {
-            assignments = assignmentRepository.findByCourseWithCourse(courseService.getById(courseId), pageable);
+            Course course = courseService.getById(courseId);
+            assertCanViewCourse(course, user);
+            assignments = assignmentRepository.findByCourseWithCourse(course, pageable);
+        } else if (user.getRole() == UserRole.ROLE_STUDENT) {
+            var courses = courseEnrollmentRepository.findCoursesByStudent(user);
+            assignments = courses.isEmpty()
+                    ? Page.empty(pageable)
+                    : assignmentRepository.findByCourseIn(courses, pageable);
         } else if (user.getRole() == UserRole.ROLE_INSTRUCTOR) {
             var instructorAssignments = assignmentRepository.findByInstructorWithCourse(user);
             int start = (int) pageable.getOffset();
@@ -64,6 +81,7 @@ public class AssignmentService {
     public AssignmentResponse detail(@NonNull Long id) {
         Assignment assignment = getById(id);
         User user = authService.getCurrentUser();
+        assertCanViewCourse(assignment.getCourse(), user);
         List<SubmissionResponse> submissions = submissionRepository
                 .findByAssignmentAndStudentOrderByAttemptNumberDesc(assignment, user)
                 .stream().map(s -> SubmissionResponse.from(s, attachmentResponses(s))).toList();

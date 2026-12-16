@@ -38,6 +38,7 @@ class SecurityHardeningIntegrationTest extends ApiIntegrationTestBase {
     @Test
     void hiddenTestCaseOutputIsMaskedForStudentsButVisibleToInstructor() {
         AuthResponse instructor = register(UserRole.ROLE_INSTRUCTOR);
+        AuthResponse student = register(UserRole.ROLE_STUDENT);
         ResponseEntity<JsonNode> course = rest.exchange("/api/courses", HttpMethod.POST,
                 json(Map.of("code", "SEC-" + System.nanoTime(), "title", "Security course"), instructor.token()),
                 JsonNode.class);
@@ -47,6 +48,7 @@ class SecurityHardeningIntegrationTest extends ApiIntegrationTestBase {
         assignmentBody.put("courseId", responseBody(course).path("id").asLong());
         assignmentBody.put("title", "Hidden tests lab");
         assignmentBody.put("maxXp", 100);
+        enrollStudent(responseBody(course).path("id").asLong(), student, instructor);
         ResponseEntity<JsonNode> assignment = rest.exchange("/api/assignments", HttpMethod.POST,
                 json(assignmentBody, instructor.token()), JsonNode.class);
         assertThat(assignment.getStatusCode()).isEqualTo(HttpStatus.CREATED);
@@ -71,7 +73,6 @@ class SecurityHardeningIntegrationTest extends ApiIntegrationTestBase {
         assertThat(instructorTests.get(1).path("inputData").asText()).isEqualTo("2");
 
         // Студент видит открытый тест, но у скрытого expected/input замаскированы
-        AuthResponse student = register(UserRole.ROLE_STUDENT);
         ResponseEntity<JsonNode> studentResponse = rest.exchange("/api/assignments/" + assignmentId,
                 HttpMethod.GET, json(null, student.token()), JsonNode.class);
         assertThat(studentResponse.getStatusCode()).isEqualTo(HttpStatus.OK);

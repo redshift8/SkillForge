@@ -92,6 +92,7 @@ class AdminApiIntegrationTest extends ApiIntegrationTestBase {
         JsonNode course = rest.postForObject("/api/courses",
                 json(Map.of("code", "ADM-" + System.nanoTime(), "title", "Admin Course",
                         "semester", "Fall 2026"), instructor.token()), JsonNode.class);
+        enrollStudent(course.path("id").asLong(), student, instructor);
         JsonNode assignment = rest.postForObject("/api/assignments",
                 json(Map.of("courseId", course.path("id").asLong(), "title", "Admin Lab",
                         "maxXp", 500), instructor.token()), JsonNode.class);

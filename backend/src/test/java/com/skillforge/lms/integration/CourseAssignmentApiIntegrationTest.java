@@ -23,6 +23,8 @@ class CourseAssignmentApiIntegrationTest extends ApiIntegrationTestBase {
         assertThat(course.getStatusCode()).isEqualTo(HttpStatus.CREATED);
         long courseId = responseBody(course).path("id").asLong();
 
+        AuthResponse student = register(UserRole.ROLE_STUDENT);
+        enrollStudent(courseId, student, instructor);
         ResponseEntity<JsonNode> assignment = rest.postForEntity("/api/assignments",
                 json(Map.of("courseId", courseId, "title", "REST Lab",
                         "description", "Create a REST API", "checklist", "Controller, service",
@@ -30,7 +32,6 @@ class CourseAssignmentApiIntegrationTest extends ApiIntegrationTestBase {
                 JsonNode.class);
         assertThat(assignment.getStatusCode()).isEqualTo(HttpStatus.CREATED);
 
-        AuthResponse student = register(UserRole.ROLE_STUDENT);
         ResponseEntity<JsonNode> assignments = rest.exchange(
                 "/api/assignments?courseId=" + courseId, HttpMethod.GET,
                 json(null, student.token()), JsonNode.class);

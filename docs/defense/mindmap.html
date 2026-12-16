@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SkillForge — интеллект-карта защиты</title>
+<style>
+  :root{
+    --bg:#101216; --panel:#181b20; --node:#1d2127; --line:#333a44;
+    --text:#e8eaee; --muted:#9aa3ad; --root1:#2a3038; --root2:#1d2127;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0;background:var(--bg);color:var(--text);
+    font-family:"Inter","Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;}
+  #viewport{position:fixed;inset:0;overflow:hidden;cursor:grab;touch-action:none;
+    background:radial-gradient(1200px 700px at 30% 20%, #151920 0%, var(--bg) 60%);}
+  #viewport.drag{cursor:grabbing}
+  #canvas{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform}
+  #links{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
+  #links path{fill:none;stroke:var(--line);stroke-width:1.6;stroke-linecap:round}
+  .node{position:absolute;width:252px;background:var(--node);border:1px solid #2b313a;
+    border-left:3px solid var(--accent,#7d8794);border-radius:12px;padding:9px 12px;
+    box-shadow:0 2px 10px rgba(0,0,0,.35);cursor:pointer;user-select:none;
+    transition:background .15s,border-color .15s,box-shadow .15s;}
+  .node:hover{background:#232830;border-color:#3d4653;border-left-color:var(--accent,#7d8794);box-shadow:0 4px 18px rgba(0,0,0,.45)}
+  .node .label{font-size:13px;line-height:1.38;font-weight:500}
+  .node .chip{position:absolute;right:-13px;top:50%;transform:translateY(-50%);
+    background:#262c35;border:1px solid #3a4350;color:#c3cbd5;font-size:10.5px;font-weight:600;
+    border-radius:999px;padding:1px 7px;line-height:1.5;display:none}
+  .node.collapsed .chip{display:block}
+  .node.has-note::after{content:"";position:absolute;right:8px;bottom:7px;width:5px;height:5px;
+    border-radius:50%;background:var(--accent,#7d8794);opacity:.85}
+  .node.root{width:230px;background:linear-gradient(135deg,var(--root1),var(--root2));
+    border-left:3px solid #c9d1da;padding:13px 14px}
+  .node.root .label{font-size:15.5px;font-weight:700;letter-spacing:.2px}
+  .node.root .sub{font-size:11px;color:var(--muted);margin-top:4px;line-height:1.35}
+  .node.leaf{opacity:.96}
+  .node.sel{box-shadow:0 0 0 2px #5c6b7e,0 4px 18px rgba(0,0,0,.5)}
+
+  #hud{position:fixed;right:16px;top:16px;display:flex;gap:6px;z-index:10}
+  #hud button{background:#1b1f26;border:1px solid #2e3641;color:#cfd6de;border-radius:9px;
+    font-size:13px;padding:7px 10px;cursor:pointer;min-width:34px}
+  #hud button:hover{background:#242a33;border-color:#3d4757}
+  #hint{position:fixed;left:16px;bottom:16px;z-index:10;color:#7d8794;font-size:12px;line-height:1.5;
+    background:rgba(16,18,22,.8);border:1px solid #232830;border-radius:10px;padding:8px 11px;max-width:420px}
+  #hint b{color:#b6c0cb;font-weight:600}
+  #hint.hidden{display:none}
+
+  #details{position:fixed;right:16px;bottom:16px;z-index:10;width:340px;max-width:calc(100vw - 32px);
+    background:var(--panel);border:1px solid #2e3641;border-radius:14px;padding:14px 16px;
+    box-shadow:0 8px 30px rgba(0,0,0,.5);display:none}
+  #details.show{display:block}
+  #details .dt{font-size:13.5px;font-weight:700;margin-bottom:6px;display:flex;gap:8px;align-items:flex-start}
+  #details .dt i{width:9px;height:9px;border-radius:3px;margin-top:4px;flex:0 0 auto}
+  #details .dd{font-size:12.5px;line-height:1.5;color:#b7c0ca;white-space:pre-wrap}
+  #details .x{position:absolute;right:10px;top:8px;background:none;border:0;color:#7d8794;font-size:16px;cursor:pointer}
+  #legend{position:fixed;left:16px;top:16px;z-index:10;display:flex;flex-direction:column;gap:4px;
+    background:rgba(16,18,22,.72);border:1px solid #232830;border-radius:10px;padding:8px 10px;font-size:11.5px;color:#b6c0cb}
+  #legend span{display:flex;gap:6px;align-items:center}
+  #legend i{width:8px;height:8px;border-radius:3px;display:inline-block}
+</style>
+</head>
+<body>
+<div id="viewport">
+  <div id="canvas">
+    <svg id="links" width="1" height="1"></svg>
+    <div id="nodes"></div>
+  </div>
+</div>
+
+<div id="legend">
+  <span><i style="background:#e6b86a"></i>Архитектура · Зангар</span>
+  <span><i style="background:#8fbf9f"></i>Бэкенд · Ника</span>
+  <span><i style="background:#7fb2e5"></i>Фронт и сервер · Дияр</span>
+  <span><i style="background:#e58fb1"></i>Живое демо</span>
+  <span><i style="background:#b39ddb"></i>Чек-лист и факты</span>
+</div>
+
+<div id="hud">
+  <button id="btnPlus" title="Приблизить">+</button>
+  <button id="btnMinus" title="Отдалить">−</button>
+  <button id="btnFit" title="Показать всё">⤢</button>
+  <button id="btnAll" title="Развернуть все ветки">Развернуть</button>
+  <button id="btnCollapse" title="Свернуть до разделов">Свернуть</button>
+  <button id="btnHint" title="Подсказка">?</button>
+</div>
+
+<div id="hint">
+  <b>Колесо</b> — зум · <b>перетаскивание</b> — панорама · <b>клик по узлу</b> — свернуть/развернуть ветку ·
+  точка у узла — есть заметка (откроется при клике) · <b>⤢</b> — вписать карту в экран
+</div>
+
+<div id="details">
+  <button class="x" id="detClose">×</button>
+  <div class="dt"><i id="detDot"></i><span id="detTitle"></span></div>
+  <div class="dd" id="detBody"></div>
+</div>
+
+<script>
+'use strict';
+
+const A = { arch:'#e6b86a', back:'#8fbf9f', front:'#7fb2e5', demo:'#e58fb1', misc:'#b39ddb', root:'#c9d1da' };
+
+const DATA = {
+  label: 'SkillForge LMS',
+  sub: 'Учебная платформа с геймификацией и автопроверкой кода',
+  accent: A.root,
+  note: 'Репозиторий: https://github.com/redshift8/SkillForge\nПрод: https://132.145.230.127/ (self-signed сертификат)\nДемо-логины: student@ / teacher@ / admin@skillforge.test — пароль Passw0rd!123\nСтек: Java 21 · Spring Boot 3.5.7 · React 18 · TS · Vite · Oracle Cloud VM (nginx + systemd + podman)',
+  children: [
+    {
+      label: 'Архитектура · Зангар', accent: A.arch,
+      note: 'Тайминг: 4–5 минут. Начать с проблемы и решения, затем диаграмма → домен → роли → решения → границы.',
+      children: [
+        { label: 'Стек', children: [
+          { label: 'Java 21 · Spring Boot 3.5.7 (бэкенд)' },
+          { label: 'React 18 · TypeScript · Vite (фронт)' },
+          { label: 'Tailwind · TanStack Query · Zustand' }
+        ]},
+        { label: 'Слои — схема GitDiagram', note: 'Показывать диаграмму и идти по стрелкам, а не по файлам.', children: [
+          { label: 'Браузер (SPA) → nginx :443 → Spring Boot :8080' },
+          { label: 'H2-файл ./data (prod: PostgreSQL-профиль)' },
+          { label: 'JudgeService → podman: temurin-jdk-jammy' },
+          { label: 'Flyway: V1 baseline → V2 autojudge' }
+        ]},
+        { label: 'Доменная модель', note: '16 сущностей. Ключевые связи: User 1—1 StudentProfile, StudentGroup → StudentProfile, Course 1—N Assignment, Assignment 1—N TestCase, Student → Assignment → Submission (история сдач).', children: [
+          { label: 'User · StudentProfile · StudentGroup' },
+          { label: 'Course · Assignment · TestCase' },
+          { label: 'Submission (+ Attachments) · SubmissionStatus' },
+          { label: 'Quest · QuestProgress · Badge · StudentBadge' },
+          { label: 'XpTransaction · ActivityLog · Notification · RefreshToken' }
+        ]},
+        { label: 'Роли и доступы', children: [
+          { label: 'STUDENT / INSTRUCTOR / ADMIN', note: 'ADMIN добавлен как full-access поверх STUDENT/INSTRUCTOR: контроллер /api/admin закрыт hasRole(\'ADMIN\').' },
+          { label: 'JWT stateless + refresh 30 дней' },
+          { label: '@PreAuthorize на методах сервисов' },
+          { label: '/api/admin/* — только ADMIN' }
+        ]},
+        { label: 'Поток автопроверки', note: 'POST /api/submissions {assignmentId, code}: JudgeService компилирует Main.java, прогоняет тест-кейсы, считает XP и статус.', children: [
+          { label: 'POST /api/submissions {assignmentId, code}' },
+          { label: 'javac + java по тест-кейсам, stdin, таймауты' },
+          { label: 'XP = passed / total × maxXp' },
+          { label: '100% → GRADED · иначе NEEDS_REVISION (пересдача)' },
+          { label: 'Hidden-тесты: expected/actual = null' }
+        ]},
+        { label: 'Решения и компромиссы', children: [
+          { label: 'Монолит из 3 слоёв — один деплой' },
+          { label: 'H2 для демо · PostgreSQL-профиль для прода' },
+          { label: 'Демо-сид идемпотентен, выключен в тестах' },
+          { label: 'MVP: только Java, судья синхронный' }
+        ]},
+        { label: 'Вопросы Зангару', children: [
+          { label: 'Почему не микросервисы? → монолит, 1 деплой, судья за интерфейсом', note: 'JudgeService вынесен за интерфейс — можно заменить на отдельный сервис (Judge0) без переписывания бизнес-логики.' },
+          { label: 'Почему свой судья, а не Judge0? → изолированный раннер достаточно', note: 'Judge0 — отдельный сервис/контейнеры с БД и очередью; для учебной защиты достаточно своего изолированного раннера.' },
+          { label: '100 студентов? → executor + очередь, Postgres', note: 'Судья синхронный: нужен пул потоков + очередь заданий; БД перевести на PostgreSQL (профиль готов); H2-файл — ограничение.' },
+          { label: 'Целостность XP? → один транзакционный сервис + история', note: 'Начисление в GamificationService, есть XpTransaction — аудит и защита от дублей.' }
+        ]}
+      ]
+    },
+    {
+      label: 'Бэкенд · Ника', accent: A.back,
+      note: 'Тайминг: 3–4 минуты. Стек → структура пакетов → 2–3 файла → API → тесты → сид.',
+      children: [
+        { label: 'Стек', children: [
+          { label: 'Java 21 · Spring Boot 3.5.7' },
+          { label: 'Web · Security · Data JPA · Validation' },
+          { label: 'Flyway · springdoc OpenAPI (/swagger-ui.html)' },
+          { label: 'H2 / PostgreSQL · Maven wrapper' }
+        ]},
+        { label: 'Структура пакетов', children: [
+          { label: 'controller — 11 контроллеров' },
+          { label: 'service — 12 сервисов' },
+          { label: 'repository — 16 JPA-репозиториев' },
+          { label: 'entity · dto/request|response' },
+          { label: 'security · config · exception (GlobalExceptionHandler)' }
+        ]},
+        { label: 'Показать файлы', children: [
+          { label: 'SubmissionService: сдача → judge → XP → статус' },
+          { label: 'JudgeService: hardening, таймауты, hidden-тесты' },
+          { label: 'SecurityConfig + JwtAuthenticationFilter' }
+        ]},
+        { label: 'API-группы', children: [
+          { label: '/api/auth — login/register/refresh/logout/me' },
+          { label: '/api/courses · /api/assignments (+ PUT /{id}/tests)' },
+          { label: '/api/submissions (+ /pending)' },
+          { label: '/api/dashboard/student · /instructor' },
+          { label: '/api/leaderboard · quests · groups · profile · notifications' },
+          { label: '/api/admin/* — users, courses, assignments, quests, stats' }
+        ]},
+        { label: 'Тесты — 16 зелёных', note: './mvnw test → Tests run: 16, Failures: 0, Errors: 0', children: [
+          { label: 'ApiIntegrationTestBase: MockMvc + H2 in-memory' },
+          { label: 'Auth · CourseAssignment · SubmissionGamification' },
+          { label: 'LeaderboardValidation · AdminApi' },
+          { label: 'JudgeServiceTest — 4 кейса (compile, stdin, mismatch, hidden)' },
+          { label: 'Профиль test: demo-seed=false, judge.mode=local' }
+        ]},
+        { label: 'Демо-сид', children: [
+          { label: 'DemoDataConfig: 3 юзера, курс, 4 лабы, квесты' },
+          { label: 'Лаба 4 FizzBuzz: starter-код + 2 открытых + 1 скрытый тест' },
+          { label: 'student@ · teacher@ · admin@skillforge.test' }
+        ]},
+        { label: 'Вопросы Нике', children: [
+          { label: 'Авторизация? → JWT HS256, access 24ч, refresh 30д', note: 'JwtAuthenticationFilter кладёт Authentication в SecurityContext; @EnableMethodSecurity + @PreAuthorize.' },
+          { label: 'Защита тестов? → hidden: expected/actual = null' },
+          { label: 'XP? → awardXp: passed/total × maxXp + XpTransaction', note: 'Плюс уведомление и прогресс квеста.' },
+          { label: 'Миграции? → Flyway при старте, baseline-on-migrate' },
+          { label: 'Refresh в БД? → отзыв при logout, контроль срока' }
+        ]}
+      ]
+    },
+    {
+      label: 'Фронт и сервер · Дияр', accent: A.front,
+      note: 'Тайминг: 3–4 минуты. Фронт-стек → страницы → сетевой слой → сервер (systemd, nginx, судья) → ограничения.',
+      children: [
+        { label: 'Фронт-стек', children: [
+          { label: 'React 18 · TypeScript · Vite' },
+          { label: 'Tailwind CSS · React Router 6' },
+          { label: 'TanStack Query — feature hooks' },
+          { label: 'Zustand authStore' },
+          { label: 'UI-кит shared/ui + ErrorBoundary + Toaster' }
+        ]},
+        { label: 'Страницы', children: [
+          { label: 'Dashboard (XP, квесты, сдачи)' },
+          { label: 'AssignmentDetail: редактор кода + результаты тестов' },
+          { label: 'Конструктор тестов (INSTRUCTOR/ADMIN)' },
+          { label: 'Quests · Leaderboard · Profile' },
+          { label: 'Instructor · Admin (/admin) · Login/Register' }
+        ]},
+        { label: 'Сетевой слой', children: [
+          { label: "axios baseURL: VITE_API_URL || '/api'" },
+          { label: 'dev: proxy Vite → localhost:8080' },
+          { label: 'prod: nginx /api/ → 127.0.0.1:8080' }
+        ]},
+        { label: 'Сервер — Oracle Cloud Always Free', note: 'Oracle Linux 9.8 · 2 vCPU · ~500 МБ RAM · SELinux Enforcing. Всё в одном: nginx + systemd-юзер + podman.', children: [
+          { label: 'Temurin JDK 21 → /opt/java-21' },
+          { label: 'Jar → /opt/skillforge/app.jar' },
+          { label: 'H2 → /opt/skillforge/data' },
+          { label: 'Env → /opt/skillforge/skillforge.env' }
+        ]},
+        { label: 'systemd --user', children: [
+          { label: 'skillforge.service: enabled, linger, auto-restart' },
+          { label: '-Xmx210m · -XX:TieredStopAtLevel=1 · -XX:+UseSerialGC', note: 'С этими флагами старт ~68 с; без них на micro-VM было 20+ минут из-за C2 JIT и swap.' },
+          { label: 'старт ~68 с' }
+        ]},
+        { label: 'nginx :443', children: [
+          { label: 'self-signed сертификат (autohh)' },
+          { label: '/ → SPA из /usr/share/nginx/html/skillforge' },
+          { label: '/api/ → proxy_pass 127.0.0.1:8080' },
+          { label: 'Вебхук AutoHH сохранён (403 на GET — норма)' }
+        ]},
+        { label: 'Судья на VM', children: [
+          { label: 'rootless podman + eclipse-temurin:21-jdk-jammy' },
+          { label: '--network=none · --read-only · cap-drop=ALL', note: 'Плюс --user=65534:65534, --memory=256m, --pids-limit=64, tmpfs /tmp noexec, :z для SELinux.' },
+          { label: '--memory=256m · --pids-limit=64 · user nobody' },
+          { label: '--cpus убран: rootless cpu-controller недоступен' },
+          { label: 'таймауты 60 с / 20 с на медленной VM' }
+        ]},
+        { label: 'Честные ограничения', note: 'Сказать первыми — снимает вопросы.', children: [
+          { label: 'автопроверка ~37 с (micro-VM)' },
+          { label: 'self-signed TLS' },
+          { label: '1 сервер, без бэкапов' },
+          { label: 'дальше: домен + tunnel/LE, Neon/Postgres' }
+        ]},
+        { label: 'Вопросы Дияру', children: [
+          { label: 'Vite vs Next? → SPA без SSR, быстрая статика' },
+          { label: 'systemd vs Docker? → судье нужен podman хоста, экономия RAM' },
+          { label: 'Как обновлять прод? → scp jar → restart; dist → nginx', note: 'Фронт: npm run build → dist в /usr/share/nginx/html/skillforge.' }
+        ]}
+      ]
+    },
+    {
+      label: 'Живое демо (2–3 мин)', accent: A.demo,
+      note: 'Делает Дияр или Ника. Сначала прогреть страницу и один раз залогиниться.',
+      children: [
+        { label: '1. Студент', children: [
+          { label: 'https://132.145.230.127/ → принять сертификат' },
+          { label: 'student@skillforge.test / Passw0rd!123' },
+          { label: 'Открыть «Лабораторная 4: FizzBuzz»' }
+        ]},
+        { label: '2. Автопроверка', children: [
+          { label: 'Неверный код → NEEDS_REVISION 0/3' },
+          { label: 'Верный FizzBuzz → GRADED 3/3, +300 XP' },
+          { label: 'Тесты 1–2: expected/actual · тест 3 — «скрытый»' },
+          { label: 'Подождать ~30–40 с, XP растёт на дашборде' }
+        ]},
+        { label: '3. Преподаватель', children: [
+          { label: 'teacher@skillforge.test' },
+          { label: 'Карточка «Автопроверка задания»' },
+          { label: 'Добавить тест со флажком «скрытый» → Сохранить' }
+        ]},
+        { label: '4. Админ (опционально)', children: [
+          { label: 'admin@skillforge.test → /admin' },
+          { label: 'Пользователи · смена роли · статистика' }
+        ]},
+        { label: '5. API (опционально, Ника)', children: [
+          { label: 'curl-логин + GET /api/assignments/4' },
+          { label: 'Показать testCases и starterCode' }
+        ]}
+      ]
+    },
+    {
+      label: 'Чек-лист и факты', accent: A.misc,
+      note: 'Пройти за 15 минут до защиты.',
+      children: [
+        { label: 'За 15 минут', children: [
+          { label: 'curl -sk https://132.145.230.127/ → 200', note: 'Если 000 — подождать до 90 с: бэк грузится.' },
+          { label: 'systemctl --user is-active skillforge; nginx → active' },
+          { label: 'Прогреть страницу + залогиниться' }
+        ]},
+        { label: 'Fallback', children: [
+          { label: 'Локально: бэк localhost:8080, фронт 127.0.0.1:3002' },
+          { label: 'Локальная H2 — чистое демо (лаба 4 не сдана)' }
+        ]},
+        { label: 'Под рукой', children: [
+          { label: 'Mermaid-диаграмма на mermaid.live' },
+          { label: 'GitDiagram: gitdiagram.com/redshift8/SkillForge' },
+          { label: 'ssh -i ~/Projects/ShelfLife/ssh-key-2026-09-29.key opc@132.145.230.127' }
+        ]},
+        { label: 'GitDiagram', note: 'ahmedkhaleel2004/gitdiagram — превращает GitHub-репозиторий в интерактивную архитектурную диаграмму (Mermaid) + AI-объяснение. MCP: https://gitdiagram.com/mcp · Markdown: gitdiagram.com/owner/repo.md', children: [
+          { label: 'ahmedkhaleel2004/gitdiagram' },
+          { label: 'Вставить https://github.com/redshift8/SkillForge' },
+          { label: 'Экспорт: PNG или Mermaid-исходник' }
+        ]},
+        { label: 'Тайминг', children: [
+          { label: 'Зангар 4–5 мин · Ника 3–4 · Дияр 3–4' },
+          { label: 'Демо 2–3 мин · вопросы' }
+        ]}
+      ]
+    },
+    {
+      label: 'Проблемы и решения', accent: A.misc,
+      note: 'Рассказывать после демо. Преподаватели ценят разбор граблей: что сломалось, почему, как чинили.',
+      children: [
+        { label: '1 · 403 на логине', note: 'Браузер шлёт Origin, CorsConfig пускал только localhost. Решение: CORS_ALLOWED_ORIGINS в env, проверка с Origin в DEPLOY.md.' },
+        { label: '2–4 · Судья в контейнере', note: 'Каталог 700 → nobody не читал код (права 755). /tmp в каждом контейнере свой → классы в /work/classes. Без -i stdin не шёл → FizzBuzz 0/3.' },
+        { label: '5 · Rootless podman', note: 'controller cpu недоступен в user-slice на OL9. Убрал --cpus, остальные ограничения на месте. Записано как ограничение.' },
+        { label: '6–7 · Micro-VM 500 МБ', note: 'Старт 20+ минут: зависшие dnf в D-state съедали RAM и IO. Убил dnf, JVM -Xmx210m -XX:+UseSerialGC → старт ~70 с. JDK 21 поставил тарболом Temurin.' },
+        { label: '8–10 · Java и Spring', note: 'Сборка только на JDK 25. Два конструктора JudgeService → @Autowired. Рефакторинг local/container сломал команды → разделил compileCommand и runCommand.' },
+        { label: '11 · Карта наезжала', note: 'Скрытые узлы имели offsetHeight=0. Перед замером делаю узел видимым. Проверено: 0 наложений на 162 узлах.' },
+        { label: '12 · Код-ревью нашёл дыры', note: 'Скрытые тесты видны студенту; refresh работал как access; дефолтный JWT в репо; H2-консоль открыта. Исправлено, тестов 16 → 21.' },
+        { label: '13–14 · Контейнеры и попытки', note: 'destroyForcibly убивал клиент podman, не контейнер → timeout внутри и podman rm -f. Пересдачи без лимита → лимит 20 и блокировка строки задания.' },
+        { label: 'Открыто', note: 'Только Java и синхронный судья. Нет CPU-лимита. Hidden-тесты можно перебрать в пределах 20 попыток. Демо-пароли на VM до защиты.' }
+      ]
+    }
+  ]
+};
+
+const NODE_W = 252, GAP_X = 78, GAP_Y = 14, PAD = 40;
+let nodes = [];           // flat list after flatten with meta
+let byId = new Map();
+let collapsed = new Set();
+let selected = null;
+let uid = 0;
+
+function flatten(node, depth, parent, branchAccent, idxPath) {
+  node._id = 'n' + (uid++);
+  node._depth = depth;
+  node._parent = parent || null;
+  node._accent = node.accent || branchAccent || '#7d8794';
+  node._children = node.children || [];
+  node._children.forEach((c, i) => {
+    if (depth === 0) flatten(c, depth + 1, node, c.accent || branchAccent, idxPath + '.' + i);
+    else flatten(c, depth + 1, node, node._accent, idxPath + '.' + i);
+  });
+  nodes.push(node);
+  byId.set(node._id, node);
+  if (depth >= 2) collapsed.add(node._id);
+}
+
+flatten(DATA, 0, null, A.root, '0');
+
+const els = new Map(); // id -> element
+const nodesBox = document.getElementById('nodes');
+const linksSvg = document.getElementById('links');
+const canvas = document.getElementById('canvas');
+const viewport = document.getElementById('viewport');
+const details = document.getElementById('details');
+
+// --- создаём DOM-элементы один раз ---
+for (const n of nodes) {
+  const el = document.createElement('div');
+  el.className = 'node' + (n._children.length ? '' : ' leaf') + (n._depth === 0 ? ' root' : '');
+  if (n.note) el.classList.add('has-note');
+  el.style.setProperty('--accent', n._accent);
+  el.dataset.id = n._id;
+  const lab = document.createElement('div');
+  lab.className = 'label';
+  lab.textContent = n.label;
+  el.appendChild(lab);
+  if (n._depth === 0 && n.sub) {
+    const sub = document.createElement('div');
+    sub.className = 'sub';
+    sub.textContent = n.sub;
+    el.appendChild(sub);
+  }
+  if (n._children.length) {
+    const chip = document.createElement('div');
+    chip.className = 'chip';
+    chip.textContent = '▸ ' + n._children.length;
+    el.appendChild(chip);
+  }
+  el.addEventListener('click', (e) => { e.stopPropagation(); onNodeClick(n); });
+  nodesBox.appendChild(el);
+  els.set(n._id, el);
+}
+
+// --- пересчёт видимого дерева и раскладка ---
+let positions = new Map();
+
+function layout() {
+  positions = new Map();
+  let cursorY = 0;
+
+  function place(n, depth) {
+    const el = els.get(n._id);
+    el.style.display = ''; // важно: замер высоты только у видимого узла
+    el.style.width = NODE_W + 'px';
+    const h = el.offsetHeight;
+    const x = depth * (NODE_W + GAP_X);
+    let y;
+    if (n._children.length && !collapsed.has(n._id)) {
+      let first = null, last = null;
+      for (const c of n._children) {
+        const cy = place(c, depth + 1);
+        if (first === null) first = cy;
+        last = cy;
+      }
+      y = (first + last) / 2;
+      // пересчитываем высоту после возможного изменения ширины/контента
+    } else {
+      y = cursorY + h / 2;
+      cursorY += h + GAP_Y;
+    }
+    positions.set(n._id, { x, y: y - h / 2, w: NODE_W, h });
+    return y;
+  }
+  place(DATA, 0);
+
+  // применяем позиции, видимость
+  for (const n of nodes) {
+    const el = els.get(n._id);
+    const p = positions.get(n._id);
+    if (p) {
+      el.style.display = '';
+      el.style.transform = `translate(${p.x}px, ${p.y}px)`;
+      const hasKids = n._children.length > 0;
+      el.classList.toggle('collapsed', hasKids && collapsed.has(n._id));
+    } else {
+      el.style.display = 'none';
+    }
+  }
+  drawLinks();
+}
+
+function drawLinks() {
+  const parts = [];
+  for (const n of nodes) {
+    const pp = positions.get(n._id);
+    if (!pp) continue;
+    if (n._children.length && !collapsed.has(n._id)) {
+      for (const c of n._children) {
+        const cp = positions.get(c._id);
+        if (!cp) continue;
+        const x1 = pp.x + pp.w, y1 = pp.y + pp.h / 2;
+        const x2 = cp.x, y2 = cp.y + cp.h / 2;
+        const mx = (x1 + x2) / 2;
+        parts.push(`M ${x1} ${y1} C ${mx} ${y1}, ${mx} ${y2}, ${x2} ${y2}`);
+      }
+    }
+  }
+  linksSvg.innerHTML = '';
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  path.setAttribute('d', parts.join(' '));
+  linksSvg.appendChild(path);
+
+  let maxX = 0, maxY = 0;
+  for (const p of positions.values()) { maxX = Math.max(maxX, p.x + p.w); maxY = Math.max(maxY, p.y + p.h); }
+  linksSvg.setAttribute('width', maxX + 50);
+  linksSvg.setAttribute('height', maxY + 50);
+}
+
+function onNodeClick(n) {
+  if (n._children.length) {
+    if (collapsed.has(n._id)) collapsed.delete(n._id); else collapsed.add(n._id);
+  }
+  showDetails(n);
+  layout();
+}
+
+function showDetails(n) {
+  document.querySelectorAll('.node.sel').forEach(el => el.classList.remove('sel'));
+  selected = n;
+  els.get(n._id).classList.add('sel');
+  document.getElementById('detTitle').textContent = n.label;
+  document.getElementById('detDot').style.background = n._accent;
+  document.getElementById('detBody').textContent = n.note || 'Нет дополнительной заметки.';
+  details.classList.add('show');
+}
+
+document.getElementById('detClose').addEventListener('click', () => {
+  details.classList.remove('show');
+  document.querySelectorAll('.node.sel').forEach(el => el.classList.remove('sel'));
+});
+
+// --- pan/zoom ---
+let tx = 0, ty = 0, scale = 1;
+
+function applyTransform() {
+  canvas.style.transform = `translate(${tx}px, ${ty}px) scale(${scale})`;
+}
+
+function bounds() {
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (const p of positions.values()) {
+    minX = Math.min(minX, p.x); minY = Math.min(minY, p.y);
+    maxX = Math.max(maxX, p.x + p.w); maxY = Math.max(maxY, p.y + p.h);
+  }
+  return { minX, minY, maxX, maxY };
+}
+
+function fit() {
+  const b = bounds();
+  const vw = viewport.clientWidth, vh = viewport.clientHeight;
+  const bw = Math.max(1, b.maxX - b.minX), bh = Math.max(1, b.maxY - b.minY);
+  scale = Math.min((vw - 2 * PAD) / bw, (vh - 2 * PAD) / bh, 1.15);
+  scale = Math.max(scale, 0.15);
+  tx = (vw - bw * scale) / 2 - b.minX * scale;
+  ty = (vh - bh * scale) / 2 - b.minY * scale;
+  applyTransform();
+}
+
+function zoomAt(cx, cy, factor) {
+  const ns = Math.min(3, Math.max(0.15, scale * factor));
+  const k = ns / scale;
+  tx = cx - (cx - tx) * k;
+  ty = cy - (cy - ty) * k;
+  scale = ns;
+  applyTransform();
+}
+
+viewport.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * 0.0012));
+}, { passive: false });
+
+let dragging = false, dragMoved = false, sx = 0, sy = 0, stx = 0, sty = 0;
+viewport.addEventListener('pointerdown', (e) => {
+  if (e.target.closest('.node')) return;
+  dragging = true; dragMoved = false;
+  sx = e.clientX; sy = e.clientY; stx = tx; sty = ty;
+  viewport.classList.add('drag');
+  viewport.setPointerCapture(e.pointerId);
+});
+viewport.addEventListener('pointermove', (e) => {
+  if (!dragging) return;
+  const dx = e.clientX - sx, dy = e.clientY - sy;
+  if (Math.abs(dx) + Math.abs(dy) > 3) dragMoved = true;
+  tx = stx + dx; ty = sty + dy;
+  applyTransform();
+});
+function endDrag(e) {
+  if (!dragging) return;
+  dragging = false;
+  viewport.classList.remove('drag');
+  if (!dragMoved && e.target.closest('.node') === null) {
+    // клик по фону — закрыть детали
+    details.classList.remove('show');
+    document.querySelectorAll('.node.sel').forEach(el => el.classList.remove('sel'));
+  }
+}
+viewport.addEventListener('pointerup', endDrag);
+viewport.addEventListener('pointercancel', endDrag);
+
+// --- кнопки ---
+document.getElementById('btnPlus').onclick = () => zoomAt(viewport.clientWidth / 2, viewport.clientHeight / 2, 1.25);
+document.getElementById('btnMinus').onclick = () => zoomAt(viewport.clientWidth / 2, viewport.clientHeight / 2, 0.8);
+document.getElementById('btnFit').onclick = () => fit();
+document.getElementById('btnAll').onclick = () => { collapsed.clear(); layout(); fit(); };
+document.getElementById('btnCollapse').onclick = () => {
+  collapsed.clear();
+  for (const n of nodes) if (n._depth >= 2) collapsed.add(n._id);
+  layout(); fit();
+};
+document.getElementById('btnHint').onclick = () => document.getElementById('hint').classList.toggle('hidden');
+
+window.addEventListener('keydown', (e) => {
+  if (e.key === '+' || e.key === '=') zoomAt(viewport.clientWidth / 2, viewport.clientHeight / 2, 1.2);
+  if (e.key === '-') zoomAt(viewport.clientWidth / 2, viewport.clientHeight / 2, 0.85);
+  if (e.key === '0') fit();
+  if (e.key === 'Escape') { details.classList.remove('show'); }
+});
+window.addEventListener('resize', () => fit());
+
+// --- старт ---
+layout();
+fit();
+setTimeout(fit, 60); // после подгрузки шрифтов
+</script>
+</body>
+</html>

@@ -1,5 +1,7 @@
 # Деплой: фронт на Vercel, бэк на OCI-VM (132.145.230.127)
 
+> ⚠️ Актуальная схема сейчас другая: **всё живёт на Oracle VM** (nginx :443 раздаёт SPA и проксирует `/api/` на Spring Boot :8080), см. раздел «🖥 Текущий прод» в конце файла. Инструкции про Vercel/Render ниже остаются как запасной вариант.
+
 Схема: фронт — статический SPA на Vercel. Бэк — Spring Boot на VM (JVM), публично доступен по HTTPS.
 Фронт ходит на бэк абсолютным URL (`VITE_API_URL`), токены — в localStorage (zustand persist), auth — Bearer.
 
@@ -48,7 +50,7 @@
 ## Замечания
 
 - Хранилище: сейчас H2 **file** (`./data/skillforge`) на диске VM. Это работает, но нужны бэкап/диск. Для нагрузки/HA перейди на Postgres (Flyway магрируется на старте).
-- CORS: `CORS_ALLOWED_ORIGINS` добавляет origin'ы к localhost-паттернам; `allowCredentials=true`, `Authorization` разрешён (`allowedHeaders=*`).
+- CORS: `CORS_ALLOWED_ORIGINS` добавляет origin'ы к localhost-паттернам; `allowCredentials=true`, разрешённые заголовки — `Authorization`, `Content-Type`, `Accept`.
 - Не коммить секреты; `JWT_SECRET`/invite — только в env/platform.
 ---
 
@@ -88,3 +90,73 @@ Build: `Dockerfile` (или buildpack: `./mvnw clean package`, start `java -jar 
 4. Проверка: логин на Vercel-сайте → запросы к Render, `/api/admin/users` 200 (admin)/403 (student).
 
 > Замечание: автоматизация через браузер/CLI в этом прогоне ограничена (браузерный инструмент не стартовал, CLIs/токены не были предоставлены). Развёртывание выполняется вручную/через CLI с учётом этого runbook.
+
+---
+
+## 🖥 Текущий прод: всё на Oracle VM (обновлено 2026-12-16)
+
+**Адрес:** https://132.145.230.127/ (self-signed сертификат — принять предупреждение).
+**SSH:** `ssh -i ~/Projects/ShelfLife/ssh-key-2026-09-29.key opc@132.145.230.127` (sudo доступен).
+
+Схема: один сервер, один origin — CORS в проде не нужен, но браузер всё равно шлёт `Origin` на POST, поэтому `Origin` должен быть в `CORS_ALLOWED_ORIGINS` (см. ниже).
+
+| Что | Где |
+|---|---|
+| Бэкенд jar | `/opt/skillforge/app.jar` (собирается локально: `cd backend && JAVA_HOME=/usr/lib/jvm/java-25 ./mvnw -o -q package -DskipTests`) |
+| Фронт (SPA) | `/usr/share/nginx/html/skillforge/` (локально: `cd frontend && npm run build`, затем `dist/*` → туда) |
+| БД (H2 file) | `/opt/skillforge/data/skillforge.mv.db` |
+| Env | `/opt/skillforge/skillforge.env` (chmod 600) |
+| systemd (user) | `skillforge.service` → `systemctl --user status/restart skillforge` (Enabled + linger, Restart=always) |
+| nginx | `/etc/nginx/conf.d/autohh.conf`: `/ → SPA`, `/api/ → proxy_pass 127.0.0.1:8080`; бэкап — `autohh.conf.bak-skillforge` |
+| JDK 21 | `/opt/java-21` (Temurin) |
+| Судья | rootless `podman` + образ `docker.io/library/eclipse-temurin:21-jdk-jammy` |
+
+**Обновление прода:**
+```bash
+# бэк
+scp -i ~/Projects/ShelfLife/ssh-key-2026-09-29.key backend/target/lms-0.0.1-SNAPSHOT.jar opc@132.145.230.127:/opt/skillforge/app.jar
+ssh -i ~/Projects/ShelfLife/ssh-key-2026-09-29.key opc@132.145.230.127 'systemctl --user restart skillforge'
+# фронт
+scp -r -i ~/Projects/ShelfLife/ssh-key-2026-09-29.key frontend/dist/* opc@132.145.230.127:/tmp/sf-dist/
+ssh -i ~/Projects/ShelfLife/ssh-key-2026-09-29.key opc@132.145.230.127 'sudo cp -r /tmp/sf-dist/* /usr/share/nginx/html/skillforge/'
+```
+Старт бэка на micro-VM ~70 с (JVM-флаги `-Xmx210m -XX:TieredStopAtLevel=1 -XX:+UseSerialGC` обязательны — без них 20+ минут).
+
+### ⚠️ Напоминание про CORS (причина 403 на логине)
+
+Браузер на **каждый POST** добавляет `Origin: https://<адрес-сайта>`. Spring проверяет его через `CorsConfig`: пускает `http://localhost:*` / `127.0.0.1:*` + всё из env `CORS_ALLOWED_ORIGINS`.
+Если **поменяется IP/домен** сайта, появится туннель cloudflared или фронт переедет на Vercel — **обязательно** добавить новый origin в `CORS_ALLOWED_ORIGINS` и перезапустить бэк, иначе вход/регистрация отдают `403 {"message":"Invalid CORS request"}` (в браузере выглядит как «неверные данные», хотя пароль верный).
+
+Сейчас в `/opt/skillforge/skillforge.env`:
+```env
+PORT=8080
+APP_JUDGE_MODE=container
+APP_JUDGE_RUNTIME=podman
+APP_JUDGE_COMPILE_TIMEOUT_SECONDS=60
+APP_JUDGE_RUN_TIMEOUT_SECONDS=20
+APP_DEMO_SEED=true                       # демо-аккаунты для защиты; для реального прода → false
+CORS_ALLOWED_ORIGINS=https://132.145.230.127
+INSTRUCTOR_INVITE_CODE_HASH=$2b$12$...
+JWT_SECRET=<64+ символов, уникальный для VM>
+```
+**Проверка после смены домена/CORS:**
+```bash
+curl -sk -X POST https://132.145.230.127/api/auth/login \
+  -H 'Content-Type: application/json' -H 'Origin: https://132.145.230.127' \
+  -d '{"email":"student@skillforge.test","password":"Passw0rd!123"}' -o /dev/null -w '%{http_code}\n'
+# 200 = ок; 403 = origin не в CORS_ALLOWED_ORIGINS
+```
+
+### Безопасность по умолчанию (после код-ревью 2026-12-16)
+
+| Параметр | Дефолт | Смысл |
+|---|---|---|
+| `JWT_SECRET` | **обязателен** (>=32 байт), без дефолта | приложение не стартует, если секрет не задан |
+| `APP_DEMO_SEED` | `false` | демо-аккаунты — только явным `APP_DEMO_SEED=true` (демо: `student@`, `teacher@`, `admin@skillforge.test` / `Passw0rd!123`) |
+| `APP_JUDGE_MODE` | `container` | `local` (запуск кода студентов на хосте) запрещён, пока не задан `APP_JUDGE_ALLOW_LOCAL=true` (тесты/дев) |
+| `APP_JUDGE_ALLOW_LOCAL` | `false` | разрешение на local-режим судьи |
+| `H2_CONSOLE_ENABLED` | `false` | H2-консоль выключена и закрыта аутентификацией |
+| `SPRINGDOC_ENABLED` | `true` | `false` — выключить Swagger/OpenAPI в проде (через nginx он и так не проксируется) |
+| `CORS_ALLOWED_ORIGINS` | пусто (только localhost-паттерны) | перечислить через запятую все origin'ы фронта |
+
+Остальные изменения из ревью: refresh-токен больше не принимается как access; скрытые тесты (`isHidden`) не отдают `expectedOutput`/`inputData` студентам; лимиты размера на `code`, `comment`, `testCases`, `starterCode`; лимит попыток пересдачи (20); дедлайн проверяется при сдаче; параллельные сдачи сериализуются блокировкой строки задания; вывод судьи читается с лимитом 100k символов и убивается `timeout` внутри контейнера; каталог судьи 755 (`classes` — 777); пароль при регистрации — от 8 символов; JWT/refresh в `localStorage` (осознанный компромисс для SPA без cookie — не класть `dangerouslySetInnerHTML`); sourcemap выключен в прод-сборке.

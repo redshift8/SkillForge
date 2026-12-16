@@ -63,7 +63,9 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(ConstraintViolationException.class)
     public ResponseEntity<Map<String, Object>> constraint(ConstraintViolationException ex, HttpServletRequest request) {
-        return error(HttpStatus.BAD_REQUEST, "Validation Failed", ex.getMessage(), request);
+        // Детали (имена полей/ограничения) логируем на сервере, клиенту — обобщённое сообщение
+        log.warn("Constraint violation on {}: {}", request.getRequestURI(), ex.getMessage());
+        return error(HttpStatus.BAD_REQUEST, "Validation Failed", "Некорректные параметры запроса", request);
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)

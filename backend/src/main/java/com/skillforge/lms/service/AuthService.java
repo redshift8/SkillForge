@@ -16,8 +16,6 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
 import java.util.Objects;
 
 @Service
@@ -90,17 +88,16 @@ public class AuthService {
     }
 
     private boolean hasValidInstructorInvite(String candidate) {
-        if (candidate == null || instructorInviteCodeHash.isBlank()) {
+        if (candidate == null || instructorInviteCodeHash == null || instructorInviteCodeHash.isBlank()) {
             return false;
         }
-        // Support both plain text (for tests/backward compatibility) and bcrypt hash
-        if (instructorInviteCodeHash.startsWith("$2a$") || instructorInviteCodeHash.startsWith("$2b$") || instructorInviteCodeHash.startsWith("$2y$")) {
-            return passwordEncoder.matches(candidate, instructorInviteCodeHash);
+        // Принимаем только bcrypt-хэш: plaintext-код приглашения в конфиге не допускается
+        if (!instructorInviteCodeHash.startsWith("$2a$")
+                && !instructorInviteCodeHash.startsWith("$2b$")
+                && !instructorInviteCodeHash.startsWith("$2y$")) {
+            return false;
         }
-        // Plain text comparison (constant time)
-        return MessageDigest.isEqual(
-                candidate.getBytes(StandardCharsets.UTF_8),
-                instructorInviteCodeHash.getBytes(StandardCharsets.UTF_8));
+        return passwordEncoder.matches(candidate, instructorInviteCodeHash);
     }
 
     @Transactional

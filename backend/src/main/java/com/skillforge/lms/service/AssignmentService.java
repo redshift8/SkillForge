@@ -70,8 +70,17 @@ public class AssignmentService {
         SubmissionStatus latestStatus = submissions.isEmpty()
                 ? null
                 : submissions.get(0).status();
+        boolean privileged = user.getRole() == UserRole.ROLE_ADMIN
+                || (assignment.getCourse().getInstructor() != null
+                    && assignment.getCourse().getInstructor().getId().equals(user.getId()));
         List<TestCaseResponse> tests = TestCaseResponse.from(
                 testCaseRepository.findByAssignmentIdOrderByOrderIndexAsc(id));
+        if (!privileged) {
+            // Скрытые тесты: студент не должен видеть ни ожидаемый вывод, ни входные данные
+            tests = tests.stream().map(t -> Boolean.TRUE.equals(t.isHidden())
+                    ? new TestCaseResponse(t.id(), null, null, t.orderIndex(), true)
+                    : t).toList();
+        }
         return AssignmentResponse.detail(assignment, latestStatus, submissions,
                 assignment.getStarterCode(), tests);
     }

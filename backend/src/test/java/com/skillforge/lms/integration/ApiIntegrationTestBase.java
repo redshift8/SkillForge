@@ -11,6 +11,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.lang.NonNull;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -30,14 +31,17 @@ public abstract class ApiIntegrationTestBase {
     @Autowired
     protected PasswordEncoder passwordEncoder;
 
+    static final String TEST_INVITE_CODE = "test-instructor-invite";
+    static final String TEST_INVITE_HASH = new BCryptPasswordEncoder().encode(TEST_INVITE_CODE);
+
     @DynamicPropertySource
     static void instructorInviteCodeHash(DynamicPropertyRegistry registry) {
-        // Use plain text for tests - AuthService supports both plain text and bcrypt hash
-        registry.add("skillforge.auth.instructor-invite-code-hash", () -> "test-instructor-invite");
+        // AuthService принимает только bcrypt-хэш кода приглашения
+        registry.add("skillforge.auth.instructor-invite-code-hash", () -> TEST_INVITE_HASH);
     }
 
     protected String instructorInviteCodeHash() {
-        return passwordEncoder.encode("test-instructor-invite");
+        return TEST_INVITE_HASH;
     }
 
     protected AuthResponse register(UserRole role) {
@@ -49,7 +53,7 @@ public abstract class ApiIntegrationTestBase {
                 "lastName", role.name(),
                 "role", role.name()));
         if (role == UserRole.ROLE_INSTRUCTOR) {
-            request.put("instructorInviteCode", "test-instructor-invite");
+            request.put("instructorInviteCode", TEST_INVITE_CODE);
         }
         return Objects.requireNonNull(
                 rest.postForObject("/api/auth/register", request, AuthResponse.class),

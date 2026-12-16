@@ -71,4 +71,47 @@ class JudgeServiceTest {
         assertThat(result.results().get(0).actual()).isNull();
         assertThat(result.results().get(0).hidden()).isTrue();
     }
+
+    @Test
+    void infiniteLoopIsTerminatedByTimeout() {
+        JudgeService fast = new JudgeService(30, 1);
+        String code = """
+                public class Main {
+                    public static void main(String[] args) {
+                        while (true) { }
+                    }
+                }""";
+        JudgeResultResponse result = fast.judge(code, List.of(tc(null, "x", true)));
+        assertThat(result.passed()).isZero();
+        assertThat(result.results().get(0).passed()).isFalse();
+        // hidden-тест при таймауте тоже не раскрывает данных
+        assertThat(result.results().get(0).expected()).isNull();
+        assertThat(result.results().get(0).actual()).isNull();
+    }
+
+    @Test
+    void hugeOutputIsTruncatedInsteadOfBuffered() {
+        JudgeService fast = new JudgeService(30, 5);
+        String code = """
+                public class Main {
+                    public static void main(String[] args) {
+                        StringBuilder sb = new StringBuilder();
+                        for (int i = 0; i < 500; i++) sb.append("0123456789012345678901234567890123456789");
+                        for (int i = 0; i < 100_000; i++) System.out.println(sb);
+                    }
+                }""";
+        JudgeResultResponse result = fast.judge(code, List.of(tc(null, "x", false)));
+        assertThat(result.passed()).isZero();
+        assertThat(result.results().get(0).actual()).contains("вывод обрезан");
+    }
+
+    @Test
+    void localModeRequiresExplicitOptIn() {
+        org.assertj.core.api.Assertions.assertThatThrownBy(
+                        () -> new JudgeService("local", "podman", false, 30, 5))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("local");
+        // container-режим создаётся без флага allow-local
+        new JudgeService("container", "podman", false, 30, 5);
+    }
 }

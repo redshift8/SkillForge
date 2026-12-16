@@ -78,19 +78,21 @@ api.interceptors.response.use(
       isRefreshing = true;
 
       try {
-        const response = await axios.post<{ token: string }>('/api/auth/refresh', {}, { withCredentials: true });
-        const newAccessToken = response.data.token;
-
-        const auth = localStorage.getItem('skillforge-auth');
-        if (auth) {
-          const { state } = JSON.parse(auth);
-          if (state?.tokens) {
-            state.tokens.accessToken = newAccessToken;
-            localStorage.setItem('skillforge-auth', JSON.stringify({ state }));
-          }
+        // Бэкенд принимает refreshToken только в теле запроса (cookie не используется)
+        const refreshToken = useAuthStore.getState().tokens?.refreshToken;
+        if (!refreshToken) {
+          throw new Error('Нет refresh-токена');
         }
-
-        useAuthStore.getState().setUser({}); // trigger re-render if needed
+        const response = await axios.post<{ token: string; refreshToken: string }>(
+          '/api/auth/refresh',
+          { refreshToken },
+          { headers: { 'Content-Type': 'application/json' } }
+        );
+        const newAccessToken = response.data.token;
+        useAuthStore.getState().updateTokens({
+          accessToken: newAccessToken,
+          refreshToken: response.data.refreshToken ?? refreshToken,
+        });
 
         processQueue(null, newAccessToken);
         originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;

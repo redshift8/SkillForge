@@ -23,6 +23,7 @@ import java.util.Objects;
 public class SubmissionService {
     private final SubmissionRepository submissionRepository;
     private final SubmissionAttachmentRepository attachmentRepository;
+    private final AssignmentRepository assignmentRepository;
     private final AssignmentService assignmentService;
     private final AuthService authService;
     private final GamificationService gamificationService;
@@ -32,11 +33,20 @@ public class SubmissionService {
     private final JudgeService judgeService;
     private final TestCaseRepository testCaseRepository;
 
+    /** Лимит попыток авто-пересдачи после NEEDS_REVISION. */
+    private static final int MAX_ATTEMPTS = 20;
+
     @Transactional
     public SubmissionResponse submit(SubmissionRequest request) {
         User student = authService.getCurrentUser();
-        Assignment assignment = assignmentService.getById(
-                Objects.requireNonNull(request.assignmentId(), "assignmentId"));
+        // Блокируем строку задания: параллельные сдачи одного студента выполняются последовательно
+        Assignment assignment = assignmentRepository.findByIdForUpdate(
+                        Objects.requireNonNull(request.assignmentId(), "assignmentId"))
+                .orElseThrow(() -> new ResourceNotFoundException("Задание не найдено"));
+        OffsetDateTime now = OffsetDateTime.now(ZoneId.of("Asia/Almaty"));
+        if (assignment.getDeadline() != null && now.isAfter(assignment.getDeadline())) {
+            throw new BadRequestException("Срок сдачи задания истёк");
+        }
         Submission previous = submissionRepository
                 .findTopByAssignmentAndStudentOrderByAttemptNumberDesc(assignment, student).orElse(null);
         if (previous != null && previous.getStatus() != SubmissionStatus.NEEDS_REVISION) {
@@ -45,6 +55,9 @@ public class SubmissionService {
         if (previous != null) previous.setIsLatest(false);
 
         int attempt = previous == null ? 1 : previous.getAttemptNumber() + 1;
+        if (attempt > MAX_ATTEMPTS) {
+            throw new BadRequestException("Исчерпан лимит попыток (" + MAX_ATTEMPTS + "); обратитесь к преподавателю");
+        }
         boolean autoJudge = request.code() != null && !request.code().isBlank();
         List<TestCase> tests = autoJudge
                 ? testCaseRepository.findByAssignmentIdOrderByOrderIndexAsc(assignment.getId())
@@ -57,7 +70,7 @@ public class SubmissionService {
                 .assignment(assignment).student(student).studentComment(request.studentComment())
                 .code(request.code())
                 .status(SubmissionStatus.PENDING).attemptNumber(attempt).isLatest(true)
-                .submittedAt(OffsetDateTime.now(ZoneId.of("Asia/Almaty"))).build();
+                .submittedAt(now).build();
         final Submission savedSubmission = submissionRepository.save(Objects.requireNonNull(submission));
 
         if (request.attachments() != null) {

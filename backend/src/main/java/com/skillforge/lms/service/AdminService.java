@@ -65,7 +65,10 @@ public class AdminService {
         User user = userRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Пользователь не найден"));
         if (user.getRole() == UserRole.ROLE_ADMIN && request.role() != UserRole.ROLE_ADMIN) {
-            // Prevent removing the last administrative capability unexpectedly; allow but log intent.
+            long admins = userRepository.countByRole(UserRole.ROLE_ADMIN);
+            if (admins <= 1) {
+                throw new BadRequestException("Нельзя понизить последнего администратора");
+            }
         }
         user.setRole(request.role());
         return UserResponse.from(userRepository.save(user));

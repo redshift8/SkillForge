@@ -5,6 +5,7 @@ import type { User, AuthTokens, AuthState } from './types';
 interface AuthStore extends AuthState {
   setAuth: (user: User, tokens: AuthTokens) => void;
   setUser: (user: Partial<User>) => void;
+  updateTokens: (tokens: Partial<AuthTokens>) => void;
   logout: () => void;
   setLoading: (loading: boolean) => void;
 }
@@ -25,6 +26,10 @@ export const useAuthStore = create<AuthStore>()(
       setUser: (userData) =>
         set((state) => ({
           user: state.user ? { ...state.user, ...userData } : null,
+        })),
+      updateTokens: (tokens) =>
+        set((state) => ({
+          tokens: state.tokens ? { ...state.tokens, ...tokens } : state.tokens,
         })),
       logout: () => set({ ...initialState, isLoading: false }),
       setLoading: (isLoading) => set({ isLoading }),

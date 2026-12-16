@@ -10,6 +10,7 @@ import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter }
 import { useAuthStore } from '@/features/auth/authStore';
 import { authApi } from '@/features/auth/api';
 import { useToastHelpers } from '@/shared/ui/useToast';
+import { getApiErrorMessage } from '@/shared/api/errors';
 
 const loginSchema = z.object({
   email: z.string().email('Некорректный email'),
@@ -43,8 +44,7 @@ export function LoginPage() {
       });
       navigate(response.data.user.role === 'INSTRUCTOR' ? '/instructor' : '/dashboard');
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Ошибка входа';
-      toastError('Ошибка', message);
+      toastError('Ошибка входа', getApiErrorMessage(err, 'Не удалось войти. Проверьте данные'));
     } finally {
       setIsLoading(false);
     }

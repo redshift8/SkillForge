@@ -10,13 +10,14 @@ import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter }
 import { useAuthStore } from '@/features/auth/authStore';
 import { authApi } from '@/features/auth/api';
 import { useToastHelpers } from '@/shared/ui/useToast';
+import { getApiErrorMessage } from '@/shared/api/errors';
 import { clsx } from 'clsx';
 
 const registerSchema = z.object({
   firstName: z.string().min(2, 'Имя минимум 2 символа'),
   lastName: z.string().min(2, 'Фамилия минимум 2 символа'),
   email: z.string().email('Некорректный email'),
-  password: z.string().min(6, 'Пароль минимум 6 символов'),
+  password: z.string().min(8, 'Пароль минимум 8 символов'),
   confirmPassword: z.string(),
   role: z.enum(['STUDENT', 'INSTRUCTOR']),
   instructorInviteCode: z.string().optional(),
@@ -57,7 +58,7 @@ export function RegisterPage() {
       });
       navigate('/dashboard');
     } catch (err: unknown) {
-      toastError('Ошибка', err instanceof Error ? err.message : 'Ошибка регистрации');
+      toastError('Ошибка регистрации', getApiErrorMessage(err, 'Не удалось зарегистрироваться'));
     } finally { setIsLoading(false); }
   };
 

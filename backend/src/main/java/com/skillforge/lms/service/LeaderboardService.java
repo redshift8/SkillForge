@@ -3,6 +3,7 @@ package com.skillforge.lms.service;
 import com.skillforge.lms.dto.response.LeaderboardEntryResponse;
 import com.skillforge.lms.entity.StudentProfile;
 import com.skillforge.lms.entity.User;
+import com.skillforge.lms.entity.UserRole;
 import com.skillforge.lms.entity.StudentGroup;
 import com.skillforge.lms.exception.BadRequestException;
 import com.skillforge.lms.exception.ResourceNotFoundException;
@@ -27,15 +28,36 @@ public class LeaderboardService {
     private final StudentProfileRepository profileRepository;
     private final StudentBadgeRepository studentBadgeRepository;
     private final StudentGroupRepository groupRepository;
+    private final AuthService authService;
 
     @Transactional(readOnly = true)
     public Page<LeaderboardEntryResponse> leaderboard(Long groupId, String sortBy, Pageable pageable) {
+        User currentUser = authService.getCurrentUser();
         List<StudentProfile> profiles;
         if (groupId == null) {
-            profiles = profileRepository.findAll();
+            if (currentUser.getRole() == UserRole.ROLE_STUDENT) {
+                // Студент видит только свою группу (а не глобальный список всех студентов)
+                StudentGroup own = profileRepository.findByUser(currentUser)
+                        .map(StudentProfile::getStudentGroup).orElse(null);
+                profiles = own == null ? List.of() : profileRepository.findByStudentGroup(own);
+            } else {
+                profiles = profileRepository.findAll();
+            }
         } else {
             StudentGroup group = groupRepository.findById(groupId)
                     .orElseThrow(() -> new ResourceNotFoundException("Группа не найдена"));
+            if (currentUser.getRole() == UserRole.ROLE_INSTRUCTOR) {
+                if (group.getInstructor() == null || !group.getInstructor().getId().equals(currentUser.getId())) {
+                    throw new ResourceNotFoundException("Группа не найдена");
+                }
+            } else if (currentUser.getRole() == UserRole.ROLE_STUDENT) {
+                boolean member = profileRepository.findByUser(currentUser)
+                        .map(p -> p.getStudentGroup() != null && p.getStudentGroup().getId().equals(groupId))
+                        .orElse(false);
+                if (!member) {
+                    throw new ResourceNotFoundException("Группа не найдена");
+                }
+            }
             profiles = profileRepository.findByStudentGroup(group);
         }
         Comparator<StudentProfile> comparator = switch (sortBy.toLowerCase()) {

@@ -7,7 +7,7 @@
 
 ## 1. Бэк на VM (подготовка)
 
-На VM (opc, ключ `~/Projects/ShelfLife/ssh-key-2026-09-29.key`):
+На VM (opc, ключ `<путь-к-ключу>`):
 1. Убедиться, что бэк слушает и доступен публично. Лучше — за reverse-proxy (nginx/caddy) с TLS, либо cloudflared tunnel.
    Пример (caddy): `api.example.com { reverse_proxy 127.0.0.1:8080 }`.
 2. Переменные окружения запуска бэка (systemd unit / docker env):
@@ -96,7 +96,7 @@ Build: `Dockerfile` (или buildpack: `./mvnw clean package`, start `java -jar 
 ## 🖥 Текущий прод: всё на Oracle VM (обновлено 2026-12-16)
 
 **Адрес:** https://132.145.230.127/ (self-signed сертификат — принять предупреждение).
-**SSH:** `ssh -i ~/Projects/ShelfLife/ssh-key-2026-09-29.key opc@132.145.230.127` (sudo доступен).
+**SSH:** `ssh -i <путь-к-ключу> opc@132.145.230.127` (sudo доступен).
 
 Схема: один сервер, один origin — CORS в проде не нужен, но браузер всё равно шлёт `Origin` на POST, поэтому `Origin` должен быть в `CORS_ALLOWED_ORIGINS` (см. ниже).
 
@@ -114,11 +114,11 @@ Build: `Dockerfile` (или buildpack: `./mvnw clean package`, start `java -jar 
 **Обновление прода:**
 ```bash
 # бэк
-scp -i ~/Projects/ShelfLife/ssh-key-2026-09-29.key backend/target/lms-0.0.1-SNAPSHOT.jar opc@132.145.230.127:/opt/skillforge/app.jar
-ssh -i ~/Projects/ShelfLife/ssh-key-2026-09-29.key opc@132.145.230.127 'systemctl --user restart skillforge'
+scp -i <путь-к-ключу> backend/target/lms-0.0.1-SNAPSHOT.jar opc@132.145.230.127:/opt/skillforge/app.jar
+ssh -i <путь-к-ключу> opc@132.145.230.127 'systemctl --user restart skillforge'
 # фронт
-scp -r -i ~/Projects/ShelfLife/ssh-key-2026-09-29.key frontend/dist/* opc@132.145.230.127:/tmp/sf-dist/
-ssh -i ~/Projects/ShelfLife/ssh-key-2026-09-29.key opc@132.145.230.127 'sudo cp -r /tmp/sf-dist/* /usr/share/nginx/html/skillforge/'
+scp -r -i <путь-к-ключу> frontend/dist/* opc@132.145.230.127:/tmp/sf-dist/
+ssh -i <путь-к-ключу> opc@132.145.230.127 'sudo cp -r /tmp/sf-dist/* /usr/share/nginx/html/skillforge/'
 ```
 Старт бэка на micro-VM ~70 с (JVM-флаги `-Xmx210m -XX:TieredStopAtLevel=1 -XX:+UseSerialGC` обязательны — без них 20+ минут).
 

@@ -153,7 +153,7 @@ flowchart LR
 ### Чек-лист за 15 минут до защиты
 
 - `curl -sk -o /dev/null -w "%{http_code}" https://132.145.230.127/` → `200` (если `000` — подождать до 90 с: бэк грузится).
-- `ssh -i ~/Projects/ShelfLife/ssh-key-2026-09-29.key opc@132.145.230.127 'systemctl --user is-active skillforge; systemctl is-active nginx'` → `active active`.
+- `ssh -i <путь-к-ключу> opc@132.145.230.127 'systemctl --user is-active skillforge; systemctl is-active nginx'` → `active active`.
 - Прогреть страницу и один раз залогиниться.
 - Fallback: локально бэк `localhost:8080`, фронт `npm run dev` на `127.0.0.1:3002` (локальная H2 — чистое демо, лаба 4 не сдана).
 - Заранее открыть вкладку с Mermaid-диаграммой (mermaid.live) и страницей репозитория.

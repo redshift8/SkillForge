@@ -8,7 +8,7 @@ import { Button } from '@/shared/ui/Button';
 import { Input } from '@/shared/ui/Input';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/shared/ui/Card';
 import { useAuthStore } from '@/features/auth/authStore';
-import { authApi } from '@/features/auth/api';
+import { authApi } from '@/shared/api/endpoints';
 import { useToastHelpers } from '@/shared/ui/useToast';
 import { getApiErrorMessage } from '@/shared/api/errors';
 
@@ -37,7 +37,7 @@ export function LoginPage() {
   const onSubmit = async (data: LoginForm) => {
     setIsLoading(true);
     try {
-      const response = await authApi.login(data);
+      const response = await authApi.login(data.email, data.password);
       setAuth(response.data.user, { 
         accessToken: response.data.token, 
         refreshToken: response.data.refreshToken 

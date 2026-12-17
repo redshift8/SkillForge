@@ -1,6 +1,6 @@
 import { useEffect, ReactNode } from 'react';
 import { useAuthStore } from './authStore';
-import { authApi } from './api';
+import { authApi } from '@/shared/api/endpoints';
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const { setAuth, setLoading, isAuthenticated, tokens } = useAuthStore();

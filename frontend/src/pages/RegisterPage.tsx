@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useRef, type KeyboardEvent } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -8,10 +8,13 @@ import { Button } from '@/shared/ui/Button';
 import { Input } from '@/shared/ui/Input';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/shared/ui/Card';
 import { useAuthStore } from '@/features/auth/authStore';
-import { authApi } from '@/features/auth/api';
+import { authApi } from '@/shared/api/endpoints';
 import { useToastHelpers } from '@/shared/ui/useToast';
 import { getApiErrorMessage } from '@/shared/api/errors';
 import { clsx } from 'clsx';
+
+const ROLES = ['STUDENT', 'INSTRUCTOR'] as const;
+type Role = (typeof ROLES)[number];
 
 const registerSchema = z.object({
   firstName: z.string().min(2, 'Имя минимум 2 символа'),
@@ -19,11 +22,14 @@ const registerSchema = z.object({
   email: z.string().email('Некорректный email'),
   password: z.string().min(8, 'Пароль минимум 8 символов'),
   confirmPassword: z.string(),
-  role: z.enum(['STUDENT', 'INSTRUCTOR']),
+  role: z.enum(ROLES),
   instructorInviteCode: z.string().optional(),
 }).refine((data) => data.password === data.confirmPassword, {
   message: 'Пароли не совпадают',
   path: ['confirmPassword'],
+}).refine((data) => data.role !== 'INSTRUCTOR' || !!data.instructorInviteCode?.trim(), {
+  message: 'Код приглашения обязателен для преподавателя',
+  path: ['instructorInviteCode'],
 });
 
 type RegisterForm = z.infer<typeof registerSchema>;
@@ -33,13 +39,38 @@ export function RegisterPage() {
   const { setAuth } = useAuthStore();
   const { error: toastError } = useToastHelpers();
   const [isLoading, setIsLoading] = useState(false);
+  const roleRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
-  const { register, handleSubmit, watch, formState: { errors } } = useForm<RegisterForm>({
+  const { register, handleSubmit, watch, setValue, clearErrors, formState: { errors } } = useForm<RegisterForm>({
     resolver: zodResolver(registerSchema),
     defaultValues: { firstName: '', lastName: '', email: '', password: '', confirmPassword: '', role: 'STUDENT', instructorInviteCode: '' },
   });
 
   const selectedRole = watch('role');
+
+  const selectRole = (role: Role) => {
+    setValue('role', role, { shouldValidate: true });
+    if (role === 'STUDENT') {
+      clearErrors('instructorInviteCode');
+    }
+  };
+
+  const onRoleKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
+    let next = -1;
+    if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
+      next = (index + 1) % ROLES.length;
+    } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
+      next = (index - 1 + ROLES.length) % ROLES.length;
+    } else if (event.key === 'Home') {
+      next = 0;
+    } else if (event.key === 'End') {
+      next = ROLES.length - 1;
+    }
+    if (next < 0) return;
+    event.preventDefault();
+    selectRole(ROLES[next]);
+    roleRefs.current[next]?.focus();
+  };
 
   const onSubmit = async (data: RegisterForm) => {
     setIsLoading(true);
@@ -82,11 +113,14 @@ export function RegisterPage() {
             <Input label="Пароль" type="password" placeholder="••••••••" error={errors.password?.message} {...register('password')} leftIcon={<Lock className="h-5 w-5 text-muted" />} disabled={isLoading} />
             <Input label="Подтвердите пароль" type="password" placeholder="••••••••" error={errors.confirmPassword?.message} {...register('confirmPassword')} leftIcon={<Lock className="h-5 w-5 text-muted" />} disabled={isLoading} />
             <div className="space-y-2">
-              <label className="label">Роль</label>
-              <div className="grid grid-cols-2 gap-3">
-                {['STUDENT', 'INSTRUCTOR'].map((role) => (
+              <span className="label" id="role-label">Роль</span>
+              <div role="radiogroup" aria-labelledby="role-label" className="grid grid-cols-2 gap-3">
+                {ROLES.map((role, index) => (
                   <button key={role} type="button" role="radio" aria-checked={selectedRole === role}
-                    onClick={() => register('role').onChange({ target: { value: role } })}
+                    tabIndex={selectedRole === role ? 0 : -1}
+                    ref={(el) => { roleRefs.current[index] = el; }}
+                    onClick={() => selectRole(role)}
+                    onKeyDown={(event) => onRoleKeyDown(event, index)}
                     className={clsx('relative flex flex-col items-center gap-2 rounded-xl p-4 text-center border-2 transition-all',
                       selectedRole === role ? 'border-accent-xp bg-accent-xp/10 text-accent-xp' : 'border-border text-muted hover:border-accent-xp/50')
                     } disabled={isLoading}
@@ -97,7 +131,7 @@ export function RegisterPage() {
               </div>
             </div>
             {selectedRole === 'INSTRUCTOR' && (
-              <Input label="Код приглашения (опционально)" placeholder="INSTRUCTOR-2024" error={errors.instructorInviteCode?.message} {...register('instructorInviteCode')} disabled={isLoading} />
+              <Input label="Код приглашения" placeholder="INSTRUCTOR-2024" error={errors.instructorInviteCode?.message} {...register('instructorInviteCode')} disabled={isLoading} />
             )}
             <Button type="submit" className="w-full" size="lg" loading={isLoading}>Зарегистрироваться</Button>
           </form>

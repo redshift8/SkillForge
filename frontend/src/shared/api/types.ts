@@ -13,6 +13,7 @@ export interface Assignment {
   id: number;
   title: string;
   courseName: string;
+  courseId: number;
   maxXp: number;
   deadline: string | null;
   description?: string | null;
@@ -186,6 +187,7 @@ export interface UserResponse {
 
 export interface AuthResponse {
   token: string;
+  refreshToken: string;
   user: UserResponse;
 }
 

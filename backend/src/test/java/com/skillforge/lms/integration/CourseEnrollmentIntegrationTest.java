@@ -99,4 +99,27 @@ class CourseEnrollmentIntegrationTest extends ApiIntegrationTestBase {
                 HttpMethod.PUT, json(null, owner.token()), Void.class);
         assertThat(notStudent.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
     }
+
+    @Test
+    void instructorCanSearchStudentsButStudentCannot() {
+        AuthResponse instructor = register(UserRole.ROLE_INSTRUCTOR);
+        AuthResponse student = register(UserRole.ROLE_STUDENT);
+        JsonNode course = rest.postForObject("/api/courses",
+                json(Map.of("code", "SRCH-" + System.nanoTime(), "title", "Search",
+                        "semester", "Fall 2026"), instructor.token()), JsonNode.class);
+        long courseId = course.path("id").asLong();
+
+        ResponseEntity<JsonNode> found = rest.exchange("/api/courses/" + courseId + "/students/search?q="
+                        + student.user().email(), HttpMethod.GET, json(null, instructor.token()), JsonNode.class);
+        assertThat(found.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(responseBody(found).findValuesAsText("email")).contains(student.user().email());
+
+        ResponseEntity<JsonNode> tooShort = rest.exchange("/api/courses/" + courseId + "/students/search?q=a",
+                HttpMethod.GET, json(null, instructor.token()), JsonNode.class);
+        assertThat(responseBody(tooShort).size()).isZero();
+
+        ResponseEntity<JsonNode> studentSearch = rest.exchange("/api/courses/" + courseId + "/students/search?q="
+                        + student.user().email(), HttpMethod.GET, json(null, student.token()), JsonNode.class);
+        assertThat(studentSearch.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+    }
 }

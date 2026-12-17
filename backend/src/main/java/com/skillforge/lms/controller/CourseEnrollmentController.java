@@ -23,6 +23,12 @@ public class CourseEnrollmentController {
         return enrollmentService.listStudents(courseId);
     }
 
+    @GetMapping("/search")
+    @PreAuthorize("hasAnyRole('INSTRUCTOR','ADMIN')")
+    public List<UserResponse> search(@PathVariable Long courseId, @RequestParam(required = false) String q) {
+        return enrollmentService.searchStudents(q);
+    }
+
     @PutMapping("/{studentId}")
     @PreAuthorize("hasAnyRole('INSTRUCTOR','ADMIN')")
     @ResponseStatus(HttpStatus.NO_CONTENT)

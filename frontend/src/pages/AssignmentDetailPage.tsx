@@ -10,6 +10,7 @@ import { useAssignment, useSubmitAssignment, useUpdateJudgeConfig } from '@/feat
 import { useAuthStore } from '@/features/auth/authStore';
 import { useToastHelpers } from '@/shared/ui/useToast';
 import { useQueryClient } from '@tanstack/react-query';
+import { CourseStudentsCard } from '@/features/enrollment/CourseStudentsCard';
 import { useState, useEffect, type FormEvent } from 'react';
 import { clsx } from 'clsx';
 import type { JudgeTestResult } from '@/shared/api/types';
@@ -190,6 +191,10 @@ export function AssignmentDetailPage() {
               )}
             </CardContent>
           </Card>
+
+          {(user?.role === 'INSTRUCTOR' || user?.role === 'ADMIN') && assignment?.courseId && (
+            <CourseStudentsCard courseId={assignment.courseId} />
+          )}
 
           {(user?.role === 'INSTRUCTOR' || user?.role === 'ADMIN') && (
             <Card>

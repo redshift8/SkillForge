@@ -161,6 +161,20 @@ export const profileApi = {
     api.get<ProfileResponse>('/profile/me'),
 };
 
+export const enrollmentApi = {
+  students: (courseId: number) =>
+    api.get<UserResponse[]>(`/courses/${courseId}/students`),
+
+  search: (courseId: number, q: string) =>
+    api.get<UserResponse[]>(`/courses/${courseId}/students/search`, { params: { q } }),
+
+  enroll: (courseId: number, studentId: number) =>
+    api.put(`/courses/${courseId}/students/${studentId}`),
+
+  unenroll: (courseId: number, studentId: number) =>
+    api.delete(`/courses/${courseId}/students/${studentId}`),
+};
+
 export const coursesApi = {
   list: () =>
     api.get<CourseResponse[]>('/courses'),
@@ -183,6 +197,9 @@ export const authApi = {
 
   register: (data: { email: string; password: string; firstName: string; lastName: string; role: 'STUDENT' | 'INSTRUCTOR' | 'ADMIN'; instructorInviteCode?: string }) =>
     api.post<AuthResponse>('/auth/register', data),
+
+  refresh: (refreshToken: string) =>
+    api.post<AuthResponse>('/auth/refresh', { refreshToken }),
 
   me: () =>
     api.get<UserResponse>('/auth/me'),

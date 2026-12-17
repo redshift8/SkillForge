@@ -170,10 +170,35 @@ curl -sk -X POST https://132.145.230.127/api/auth/login \
 - `GET /api/courses/{courseId}/students` — список записанных (владелец или ADMIN).
 - Студент без записи получает 403 на список заданий курса, детали задания и сдачу.
 
-Кнопки в интерфейсе пока нет, запись делается через API. Демо-студент `student@skillforge.test` записан сидом.
+В интерфейсе преподавателя на странице задания есть карточка «Студенты курса»: список записанных, поиск по email или имени (от 2 символов, до 20 результатов) и кнопки «Записать»/«Убрать». Поиск отдаёт только студентов: `GET /api/courses/{courseId}/students/search?q=...` (владелец курса или ADMIN, иначе 403). Демо-студент `student@skillforge.test` записан сидом.
 
 **Важно при обновлении:** миграция V3 создаёт таблицу, но демо-сид не переигрывается, если демо-данные уже есть. Поэтому на существующей базе демо-студент не будет записан, пока его не запишут через API или не пересоздадут базу.
 
 ### Срок access-токена
 
 `jwt.expiration-ms=${JWT_EXPIRATION_MS:1800000}` — 30 минут (раньше 24 часа). Фронт продлевает сессию через `POST /api/auth/refresh` с `refreshToken` в теле: при перезагрузке (`AuthProvider`) и на 401 в процессе работы (interceptor в `shared/api/endpoints.ts`). Refresh-токен живёт 30 дней и ротируется.
+
+### Security-заголовки (nginx + Spring, 2026-12-16)
+
+SPA в nginx (`location /` в `/etc/nginx/conf.d/autohh.conf`):
+
+```nginx
+add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;
+add_header X-Content-Type-Options "nosniff" always;
+add_header X-Frame-Options "DENY" always;
+add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;
+```
+
+API (Spring `SecurityConfig`) добавляет те же заголовки к ответам `/api/**`, CSP чуть мягче (`'unsafe-inline'` для Swagger UI). Бэкап старого конфига: `/etc/nginx/conf.d/autohh.conf.bak-csp-20261216`. Проверка:
+
+```bash
+curl -skI https://132.145.230.127/ | grep -iE 'content-security|x-frame|referrer|permissions'
+curl -skI https://132.145.230.127/api/courses | grep -iE 'content-security|x-frame|referrer|permissions'
+```
+
+Если меняется шрифт/внешний ресурс, поправьте `style-src`/`font-src` в CSP nginx.
+
+### Фронтенд-тесты
+
+`cd frontend && npm test` — Vitest + jsdom + Testing Library, 7 тестов (карточка «Студенты курса»: список, поиск от 2 символов, запись, отписка; форма регистрации: обязательный код приглашения для преподавателя, успешная регистрация студента, клавиатурная навигация по ролям).

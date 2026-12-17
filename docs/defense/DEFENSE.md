@@ -68,7 +68,7 @@ flowchart LR
 
 ### Ключевые потоки
 
-1. **Аутентификация:** `POST /api/auth/login` → access JWT (24 ч) + refresh (30 дней) → axios interceptor → `GET /api/auth/me`.
+1. **Аутентификация:** `POST /api/auth/login` → access JWT (30 мин) + refresh (30 дней) → axios interceptor → `GET /api/auth/me`.
 2. **Сдача с автопроверкой:** студент шлёт `POST /api/submissions {assignmentId, code}` → `JudgeService` в контейнере компилирует `Main.java` и прогоняет тесты → XP = `passed/total × maxXp` → `GRADED` при 100% или `NEEDS_REVISION` (можно пересдать) → уведомление + запись в activity log.
 3. **Конструктор тестов:** инструктор/админ `PUT /api/assignments/{id}/tests` — полная замена starter-кода и тест-кейсов.
 4. **Геймификация:** квесты (`QuestEngineService`), XP-транзакции, бейджи, лидерборд с фильтром по группе и пагинацией.
@@ -79,7 +79,7 @@ flowchart LR
 - Слоистая архитектура controller → service → repository; DTO отделены от entity.
 - Роль **ADMIN** добавлена как full-access поверх STUDENT/INSTRUCTOR (`hasRole('ADMIN')` на контроллере).
 - Судья изолирован: одноразовый контейнер `--network=none --read-only --cap-drop=ALL --user=65534:65534 --memory=256m --pids-limit=64`, рабочая папка с `:z` (SELinux), hidden-тесты не отдают expected/actual.
-- Тесты: **29** (интеграционные MockMvc: auth, courses/assignments, запись на курс, submission-gamification, leaderboard, admin, роли профиля/квестов/уведомлений/групп/дашбордов, security-регрессии; юнит-тесты судьи: 7 — компиляция, stdin, таймаут, усечение вывода, скрытые тесты, запрет local); демо-сид отключён в профиле `test`.
+- Тесты: **30** (интеграционные MockMvc: auth, courses/assignments, запись на курс, submission-gamification, leaderboard, admin, роли профиля/квестов/уведомлений/групп/дашбордов, security-регрессии; юнит-тесты судьи: 7 — компиляция, stdin, таймаут, усечение вывода, скрытые тесты, запрет local); демо-сид отключён в профиле `test`. Фронтенд — 7 тестов (Vitest + Testing Library: карточка записи студентов, форма регистрации).
 - Единый origin через nginx-прокси — никакого CORS в прод-сборке.
 
 ---
@@ -111,12 +111,12 @@ flowchart LR
 - **Структура пакетов:** `controller`, `service`, `repository`, `entity`, `dto/request|response`, `security`, `config`, `exception` (`GlobalExceptionHandler`).
 - **Показать 2–3 файла:** `SubmissionService` (создание сдачи → `JudgeService.judge` → XP → статус), `JudgeService` (HARDENING-флаги, таймауты, нормализация вывода, hidden-тесты), `SecurityConfig` + `JwtAuthenticationFilter`.
 - **API:** перечислить группы эндпоинтов; открыть Swagger и один запрос curl.
-- **Тесты:** «29 тестов зелёные» — `./mvnw test`; база `ApiIntegrationTestBase` (MockMvc + H2 in-memory, профиль `test`: `app.demo-seed=false`, `app.judge.mode=local`, `app.judge.allow-local=true`).
+- **Тесты:** «30 тестов бэкенда зелёные» — `./mvnw test`; фронтенд — `cd frontend && npm test` (7 тестов, Vitest); база `ApiIntegrationTestBase` (MockMvc + H2 in-memory, профиль `test`: `app.demo-seed=false`, `app.judge.mode=local`, `app.judge.allow-local=true`).
 - **Безопасность (после код-ревью):** JWT_SECRET обязателен (≥32 байт, без дефолта); refresh-токен не принимается как Bearer; скрытые тесты маскируются для студентов; H2-консоль выключена; демо-сид только по `APP_DEMO_SEED=true`; invite-код только bcrypt; лимиты размеров и попыток; блокировка строки задания при сдаче.
 - **Демо-сид:** `DemoDataConfig` — `student@`, `teacher@`, `admin@skillforge.test` (пароль `Passw0rd!123`), курс, лабы, FizzBuzz с 3 тестами.
 
 **Вероятные вопросы Нике:**
-- *Как устроена авторизация?* — JWT (HS256, секрет из env), access 24 ч + refresh 30 дней, `JwtAuthenticationFilter` кладёт Authentication в SecurityContext, `@EnableMethodSecurity` + `@PreAuthorize`.
+- *Как устроена авторизация?* — JWT (HS256, секрет из env), access 30 мин + refresh 30 дней, `JwtAuthenticationFilter` кладёт Authentication в SecurityContext, `@EnableMethodSecurity` + `@PreAuthorize`.
 - *Как защищены тесты от утечки?* — для hidden-тестов expected/actual = null; правильный ответ хранится только в БД.
 - *Откуда XP?* — `awardXp`: `passed/total × maxXp`, запись в `XpTransaction`, уведомление, квест-прогресс.
 - *Как миграции попали в работу?* — Flyway при старте, `baseline-on-migrate=true`, V1 — схема, V2 — поля автопроверки.
@@ -178,11 +178,12 @@ flowchart LR
 | 9 | **Spring не поднимался после рефакторинга** | 12 упавших тестов, `ArrayIndexOutOfBounds` | Два конструктора у `JudgeService`, Spring не знал, какой брать | `@Autowired` на основном конструкторе, второй оставлен для юнит-тестов |
 | 10 | **Рефакторинг режимов судьи сломал local** | Тесты падали на пустом `actual` | Команды разбивались `split(" ")`, `ThreadLocal` остался после правки | Команды разделены: `compileCommand` и `runCommand` для каждого режима |
 | 11 | **Карта: узлы наезжали друг на друга** | При «Развернуть» третий уровень сжимался в одну колонку | Скрытые узлы имели `offsetHeight = 0`, высота считалась неверно | Перед замером высоты узел делается видимым (`display=''`). Проверено: 0 наложений на 162 узлах |
-| 12 | **Код-ревью нашёл реальные дыры** | Студент видел `expectedOutput` скрытых тестов; refresh-токен работал как access; дефолтный JWT-секрет в репозитории; H2-консоль открыта | Код писался быстро, ревью проводилось после |  Исправлено: маскировка, `isAccessToken`, `JWT_SECRET` обязателен (≥32 байт), H2 выключена. Добавлены регрессионные тесты (16 → 21 → 29) |
+| 12 | **Код-ревью нашёл реальные дыры** | Студент видел `expectedOutput` скрытых тестов; refresh-токен работал как access; дефолтный JWT-секрет в репозитории; H2-консоль открыта | Код писался быстро, ревью проводилось после |  Исправлено: маскировка, `isAccessToken`, `JWT_SECRET` обязателен (≥32 байт), H2 выключена. Добавлены регрессионные тесты (16 → 21 → 29 → 30) |
 | 15 | **Студент видел и сдавал чужие курсы** | Любой студент сдавал задание любого курса по ID | В модели не было записи студента на курс | Таблица `course_enrollments` (V3), запись и отписка в API инструктора и админа, проверка в списке, деталях и сдаче (403) |
 | 16 | **Access-токен жил 24 часа** | Украденный токен работал весь день | Срок задан в конфиге | 30 минут (`JWT_EXPIRATION_MS`), сессию продлевает refresh-цикл фронта, проверено вживую |
 | 13 | **Контейнер убивался не до конца** | Риск orphan-процессов после таймаута | `destroyForcibly()` убивает только клиент `podman`, не контейнер | `timeout` внутри контейнера, `--name`, `podman rm -f` при таймауте |
 | 14 | **Пересдачи без ограничений** | Перебор скрытых тестов через много попыток | Не было лимита попыток и блокировки при параллельных сдачах | Лимит 20 попыток, `PESSIMISTIC_WRITE` на строку задания при сдаче |
+| 17 | **Не было CSP и security-заголовков** | Страница и API не ограничивали источники скриптов и фреймы | Заголовки не настраивались | CSP, `X-Content-Type-Options`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy` в nginx (SPA) и `SecurityConfig` (API) |
 
 ### Что из этого честно остаётся открытым
 
@@ -191,8 +192,8 @@ flowchart LR
 - Hidden-тесты можно частично восстановить перебором в пределах 20 попыток. Полностью это не закрыть без серверной генерации тестов.
 - Демо-аккаунты с `Passw0rd!123` оставлены на VM для защиты. Для реального прода: `APP_DEMO_SEED=false`.
 - Сдача с автопроверкой на VM занимает 17–37 секунд из-за слабого железа. Для группы студентов нужна более мощная VM или отдельный воркер.
-- Записью студентов на курс управляет только API (`PUT/DELETE /api/courses/{id}/students/{studentId}`). Кнопки в интерфейсе пока нет, поэтому новый студент не увидит задания, пока преподаватель не запишет его через API.
-- Фронтенд-тестов нет. Тесты на Profile, Quest, Notification, StudentGroup, Dashboard тоже не написаны.
+- Запись студентов на курс — через карточку «Студенты курса» на странице задания (инструктор или админ); поиск по email или имени возвращает до 20 студентов.
+- Фронтенд-тесты покрывают только карточку записи студентов и форму регистрации (7 тестов). Тесты на Profile, Quest, Notification, StudentGroup, Dashboard не написаны.
 
 ### Что сказать в двух фразах
 

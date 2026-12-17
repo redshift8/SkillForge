@@ -8,6 +8,19 @@ import { useAuthStore } from '@/features/auth/authStore';
 import { useStudentDashboard, useInstructorDashboard } from '@/features/dashboard/hooks';
 import { clsx } from 'clsx';
 
+type PillVariant = 'pending' | 'graded' | 'revision' | 'draft';
+
+const statusPillVariant = (status: string): PillVariant => {
+  switch (status) {
+    case 'GRADED': return 'graded';
+    case 'NEEDS_REVISION': return 'revision';
+    default: return 'pending';
+  }
+};
+
+const readString = (value: unknown): string | undefined =>
+  typeof value === 'string' ? value : undefined;
+
 export function DashboardPage() {
   const { user } = useAuthStore();
   // Instructors get the instructor dashboard; students the student one. 403-safe either way.
@@ -51,7 +64,7 @@ export function DashboardPage() {
     { label: 'Рейтинг', value: '#—', icon: Trophy, color: 'text-muted' },
   ];
 
-  const activeQuests = dashboard?.activeQuests?.map((q: any) => ({
+  const activeQuests = dashboard?.activeQuests?.map((q) => ({
     id: q.id,
     title: q.title,
     progress: q.currentProgress,
@@ -60,7 +73,7 @@ export function DashboardPage() {
     done: q.isCompleted,
   })) || [];
 
-  const priorityAssignments = dashboard?.assignments?.slice(0, 3).map((a: any) => ({
+  const priorityAssignments = dashboard?.assignments?.slice(0, 3).map((a) => ({
     id: a.id,
     title: a.title,
     course: a.courseName,
@@ -69,11 +82,14 @@ export function DashboardPage() {
     xp: a.maxXp,
   })) || [];
 
-  const recentActivity = dashboard?.recentActivity?.map((a: any, i: number) => ({
-    id: i,
-    text: `${a.activityType}: ${a.details}`,
-    time: a.createdAt ? new Date(a.createdAt).toLocaleString('ru-RU') : '',
-  })) || [];
+  const recentActivity = dashboard?.recentActivity?.map((a, i: number) => {
+    const createdAt = readString(a.createdAt);
+    return {
+      id: i,
+      text: `${readString(a.activityType) ?? '—'}: ${readString(a.details) ?? ''}`,
+      time: createdAt ? new Date(createdAt).toLocaleString('ru-RU') : '',
+    };
+  }) || [];
 
   return (
     <div className="space-y-6 animate-in">
@@ -119,7 +135,7 @@ export function DashboardPage() {
               <div className="space-y-3">
                 {priorityAssignments.map((a) => (
                   <div key={a.id} className="flex items-center gap-4 p-4 rounded-xl bg-card border border-border">
-                    <div className="flex-1"><div className="flex items-center gap-2 mb-1"><span className="font-medium truncate">{a.title}</span><Pill variant={a.status.toLowerCase() as any}>{a.status}</Pill></div>
+                    <div className="flex-1"><div className="flex items-center gap-2 mb-1"><span className="font-medium truncate">{a.title}</span><Pill variant={statusPillVariant(a.status)}>{a.status}</Pill></div>
                       <p className="text-body-sm text-muted">{a.course} • Дедлайн: {a.deadline}</p></div>
                     <Badge variant="xp">+{a.xp} XP</Badge>
                   </div>

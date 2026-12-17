@@ -10,6 +10,7 @@ import com.skillforge.lms.exception.ResourceNotFoundException;
 import com.skillforge.lms.repository.CourseEnrollmentRepository;
 import com.skillforge.lms.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -30,6 +31,18 @@ public class CourseEnrollmentService {
         Course course = courseService.getById(courseId);
         assertCanManage(course);
         return enrollmentRepository.findStudentsByCourse(course).stream().map(UserResponse::from).toList();
+    }
+
+    /** Поиск студентов для записи на курс. Короче двух символов — пустой результат (не даём выгружать всех). */
+    @Transactional(readOnly = true)
+    public List<UserResponse> searchStudents(String query) {
+        authService.getCurrentUser();
+        String q = query == null ? "" : query.trim();
+        if (q.length() < 2) {
+            return List.of();
+        }
+        return userRepository.searchByRole(UserRole.ROLE_STUDENT, q, PageRequest.of(0, 20))
+                .stream().map(UserResponse::from).toList();
     }
 
     @Transactional

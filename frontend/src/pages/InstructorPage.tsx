@@ -225,7 +225,10 @@ export function InstructorPage() {
                   onChange={e => setXp(Number(e.target.value))} />
               </div>
               <label className="label">Результат</label>
-              <select className="input w-full" value={status} onChange={e => setStatus(e.target.value as any)}>
+              <select className="input w-full" value={status} onChange={e => {
+                const value = e.target.value;
+                if (value === 'GRADED' || value === 'NEEDS_REVISION') setStatus(value);
+              }}>
                 <option value="GRADED">Зачтено</option>
                 <option value="NEEDS_REVISION">На доработку</option>
               </select>
